@@ -33,7 +33,7 @@ qeydlərindəki ilə tutuşdurun, sonra **More info** və **Run anyway** seçin.
   təxminən nə qədərinin hər tapşırığa getdiyini görün.
 - **Öz qiymətləriniz.** Model yenidirsə və ya sizə daha ucuz başa gəlirsə, qiyməti özünüz yazın. Bilinməyən qiymət sıfır kimi yox, bilinməyən kimi göstərilir.
 - **CSV ixracı:** bütün məlumatlar.
-- **Yeniləmə** yalnız siz razı olanda quraşdırılır, əvvəlki versiyaya qayıtmaq da olar.
+- **Yeniləmə** arxa planda yüklənir, yalnız siz razı olanda quraşdırılır, əvvəlki versiyaya qayıtmaq da olar.
 
 <img src="docs/images/tray.png" width="300" alt="Saatın yanında: agentlər üzrə bu gün, bu ay və davam edən tapşırıq">
 
@@ -78,7 +78,7 @@ birlikdə [prices.json](src/saygac/prices.json) faylındadır.
 
 Hesab, server və statistika yoxdur. Saygac yazdığınız sorğuları, cavabları və kodu heç vaxt saxlamır. Kompüterinizdəki
 bazada yalnız rəqəmlər, sessiya başlıqları, qovluq yolları və budaq adları qalır. Proqram yalnız yeni versiyanı yoxlamaq
-üçün GitHub-a qoşulur, bunu da söndürə bilərsiniz.
+və yükləmək üçün GitHub-a qoşulur, bunu da söndürə bilərsiniz.
 
 [Məxfilik siyasəti](src/saygac/legal/privacy.az.md) · [İstifadə şərtləri](src/saygac/legal/terms.az.md) · [Təhlükəsizlik](SECURITY.md) (ingiliscə)
 

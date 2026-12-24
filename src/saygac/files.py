@@ -16,7 +16,7 @@ def app_home() -> Path:
 
 
 def read_settings() -> dict[str, Any]:
-    default = {"accepted": 0, "budget": 0, "warned": "", "check_updates": True, "skip": "", "prices": {}, "off": [], "plans": {}, "extras": {}}
+    default = {"accepted": 0, "budget": 0, "warned": "", "check_updates": True, "auto_download": True, "skip": "", "ran": "", "prices": {}, "off": [], "plans": {}, "extras": {}}
     try:
         return default | json.loads((app_home() / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):

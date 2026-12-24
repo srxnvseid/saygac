@@ -18,8 +18,9 @@ from ..readers import AGENTS, read_all
 from ..store import Store
 from ..views import COLOURS, LIVE, Views, money, new_plan
 
-TERMS = 3  # raise it when the terms or the privacy policy change, and they are shown again
+TERMS = 4  # raise it when the terms or the privacy policy change, and they are shown again
 EVERY = 5  # seconds between two looks at the agents' logs
+AGAIN = 15 * 60 * 1000  # milliseconds until a failed check or download is tried again
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LEGAL = Path(__file__).parents[1] / "legal"
 log = logging.getLogger("saygac")
@@ -45,6 +46,8 @@ class Controller(QObject):
         self._summed = self._span  # the period the sums at hand are about, a moment behind the chosen one
         self._stop, self._wake, self._redo = threading.Event(), threading.Event(), False
         self._releases, self._update_text, self._busy, self._percent = [], "", "", 0
+        self._quiet = False  # the download was not asked for: nothing is installed after it
+        self._updated = not demo_mode and self._just_updated()
         self._thread: threading.Thread | None = None
         self._shown, self._cold, self._turn, self._open = True, False, 0, ""
         self._home: dict | None = None
@@ -63,7 +66,10 @@ class Controller(QObject):
         self._daily = QTimer(self, interval=24 * 3600 * 1000)
         self._daily.timeout.connect(self._look_for_updates)
         self._daily.start()
+        self._again = QTimer(self, interval=AGAIN, singleShot=True)
+        self._again.timeout.connect(self._look_for_updates)
         QTimer.singleShot(4000, self._look_for_updates)
+        QTimer.singleShot(1000, self._tell_updated)
 
     # ------------------------------------------------------------ reading in the background
 
@@ -261,6 +267,7 @@ class Controller(QObject):
         self.settings = save_settings(accepted=TERMS)
         self._begin()
         self._refresh()
+        self._tell_updated()
 
     @Slot(str, str)
     def startTask(self, name: str, project: str) -> None:
@@ -408,8 +415,20 @@ class Controller(QObject):
     # ------------------------------------------------------------ updates
 
     updates = Property("QVariantMap", lambda self: updates.summary(self._releases, self.settings["skip"]) | {
-        "check": self.settings["check_updates"], "text": self._update_text, "busy": self._busy, "percent": self._percent,
+        "check": self.settings["check_updates"], "auto": self.settings["auto_download"], "text": self._update_text, "busy": self._busy, "percent": self._percent,
         "canInstall": updates.can_install()}, notify=updatesChanged)
+
+    def _just_updated(self) -> bool:
+        """Whether a newer version than last time is running. Before 0.4.0 the version was not kept."""
+        before = self.settings["ran"] or ("0.0.0" if self.settings["accepted"] else __version__)
+        if self.settings["ran"] != __version__:
+            self.settings = save_settings(ran=__version__)
+        return updates.number(before) < updates.number(__version__)
+
+    def _tell_updated(self) -> None:
+        if self._updated and self.termsAccepted:
+            self._updated = False
+            self.said.emit("good", f"Updated to version {__version__}.")
 
     def _look_for_updates(self) -> None:
         if not self._demo and self.termsAccepted and updates.can_install() and self.settings["check_updates"]:
@@ -432,23 +451,41 @@ class Controller(QObject):
 
     def _on_checked(self, releases, problem: str) -> None:
         self._busy = ""
-        if releases is not None:
+        if releases is None:
+            self._again.start()
+        else:
             self._releases = releases
         newest = updates.summary(self._releases, "")["newest"]
         self._update_text = problem or (f"Version {newest} is available." if newest else "You have the newest version.")
         self.updatesChanged.emit()
+        self._download_ahead()
+
+    def _download_ahead(self) -> None:
+        """Fetch a new version in the background, so that only the restart is left."""
+        found = updates.summary(self._releases, self.settings["skip"])
+        if found["announce"] and self.settings["check_updates"] and self.settings["auto_download"]:
+            self._download(found["newest"], quiet=True)
 
     @Slot(bool)
     def setUpdateCheck(self, on: bool) -> None:
         self.settings = save_settings(check_updates=on)
         self.updatesChanged.emit()
 
+    @Slot(bool)
+    def setAutoDownload(self, on: bool) -> None:
+        self.settings = save_settings(auto_download=on)
+        self.updatesChanged.emit()
+        self._download_ahead()
+
     @Slot(str)
     def installVersion(self, version: str) -> None:
+        self._download(version, quiet=False)
+
+    def _download(self, version: str, quiet: bool) -> None:
         release = next((r for r in self._releases if r.version == version), None)
         if not release or not updates.can_install() or self._busy:
             return
-        self._busy, self._percent = "download", 0
+        self._busy, self._percent, self._quiet = "download", 0, quiet
         self.updatesChanged.emit()
 
         def run() -> None:
@@ -460,11 +497,19 @@ class Controller(QObject):
         threading.Thread(target=run, daemon=True, name="download").start()
 
     def _on_progress(self, percent: int) -> None:
-        self._percent = percent
-        self.updatesChanged.emit()
+        if percent != self._percent:
+            self._percent = percent
+            self.updatesChanged.emit()
 
     def _on_downloaded(self, installer, version: str, problem: str) -> None:
         self._busy = ""
+        if self._quiet:
+            if problem:
+                self._again.start()
+            else:
+                self._update_text = f"Version {version} is downloaded and ready to install."
+            self.updatesChanged.emit()
+            return
         self.updatesChanged.emit()
         if problem:
             self.said.emit("bad", problem)

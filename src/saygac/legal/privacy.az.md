@@ -1,6 +1,6 @@
 # Məxfilik siyasəti
 
-Versiya 3 · 24 dekabr 2026
+Versiya 4 · 25 dekabr 2026
 
 **Qısaca:** Saygac sizin haqqınızda heç nə toplamır. Süni intellekt agentlərinizin bu kompüterdə onsuz da saxladığı jurnalları oxuyur, tokenləri toplayır və nəticəni həmin kompüterdəki fayla yazır. Müəllifə və ya başqa birinə heç nə göndərilmir.
 
@@ -40,7 +40,7 @@ Windows istifadəçi qovluğunuzdakı Saygac qovluğunda (AppData, Local). Jurna
 
 ## 5. Saygac internetdən nə vaxt istifadə edir
 
-Yalnız **GitHub**-dan yeni versiya olub-olmadığını soruşmaq və siz istəyəndə onu yükləmək üçün. Hər sayt kimi GitHub da IP ünvanınızı görür və onun öz məxfilik qaydaları keçərlidir. Quraşdırılmış proqram açılanda və gündə bir dəfə soruşur. Bunu Ayarlarda söndürə bilərsiniz. GitHub müəllifə yalnız yükləmələrin ümumi sayını göstərir.
+Yalnız **GitHub**-dan yeni versiya olub-olmadığını soruşmaq və onu yükləmək üçün. Hər sayt kimi GitHub da IP ünvanınızı görür və onun öz məxfilik qaydaları keçərlidir. Quraşdırılmış proqram açılanda və gündə bir dəfə soruşur, yeni versiyanı isə arxa planda yükləyir. O, yalnız siz seçəndə quraşdırılır. GitHub-a qoşulmaq alınmasa, hər 15 dəqiqədən bir yenidən cəhd edir. Yükləməni və ya hər ikisini Ayarlarda söndürə bilərsiniz. GitHub müəllifə yalnız yükləmələrin ümumi sayını göstərir.
 
 Bu sorğularda jurnalınızdan heç nə olmur.
 

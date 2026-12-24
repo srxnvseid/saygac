@@ -32,7 +32,7 @@ one in the release notes, then choose **More info** and **Run anyway**. Windows 
   of your money went to each task.
 - **Your own prices** for models that are new or cheaper for you. Unknown prices are shown as unknown, never as zero.
 - **CSV export** of everything.
-- **Updates** when you say so, and a way back to an earlier version.
+- **Updates** are downloaded for you and installed when you say so, with a way back to an earlier version.
 
 <img src="docs/images/tray.png" width="300" alt="Next to the clock: today by agent, the month and the running task">
 
@@ -77,7 +77,7 @@ date they were checked.
 
 There is no account, no server and no statistics. Saygac never keeps prompts, answers or code. It keeps numbers, session
 titles, folder paths and branch names in a database on your PC. The only connection it makes is to GitHub, to look for a
-new version, and you can turn that off.
+new version and download it, and you can turn that off.
 
 [Privacy policy](src/saygac/legal/privacy.en.md) · [Terms of use](src/saygac/legal/terms.en.md) · [Security](SECURITY.md)
 

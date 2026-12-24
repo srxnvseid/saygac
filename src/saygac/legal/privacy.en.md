@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 3 · 24 December 2026
+Version 4 · 25 December 2026
 
 **In short:** Saygac collects nothing about you. It reads the logs your AI coding agents already keep on this PC, adds up the tokens, and writes the result to a file on the same PC. Nothing is sent to the author or to anyone else.
 
@@ -40,7 +40,7 @@ An export is an ordinary file in the place you choose. Look at it before you sha
 
 ## 5. When Saygac uses the internet
 
-Only to ask **GitHub** for a new version, and to download it when you say so. Like every website, GitHub sees your IP address, and its own privacy statement applies. The installed app asks when it starts and once a day. You can turn this off in Settings. GitHub only shows the author the total number of downloads.
+Only to ask **GitHub** for a new version, and to download it. Like every website, GitHub sees your IP address, and its own privacy statement applies. The installed app asks when it starts and once a day, and downloads a new version in the background. It is only installed when you choose it. If GitHub cannot be reached, it tries again every 15 minutes. You can turn off the download, or both, in Settings. GitHub only shows the author the total number of downloads.
 
 Nothing from your log is part of these requests.
 

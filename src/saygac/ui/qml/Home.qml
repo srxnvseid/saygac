@@ -11,6 +11,13 @@ Page {
     signal startTask()
     title: qsTr("Home")
     corner: [
+        Button {
+            flat: true
+            text: qsTr("Report a problem")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Opens GitHub Issues in your browser. Everyone can read them, so leave out private data.")
+            onClicked: Qt.openUrlExternally("https://github.com/srxnvseid/saygac/issues")
+        },
         Span { app: root.app },
         Button { visible: !root.h.running; text: qsTr("Start a task"); highlighted: true; onClicked: root.startTask() }
     ]

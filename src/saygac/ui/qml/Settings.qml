@@ -56,6 +56,14 @@ Page {
         detail: qsTr("Asks GitHub when Saygac starts and once a day. Nothing is installed until you choose it.")
         Switch { checked: root.up.check; rightPadding: 0; Accessible.name: qsTr("Look for updates automatically"); onToggled: root.app.setUpdateCheck(checked) }
     }
+    Card {
+        visible: root.up.canInstall
+        enabled: root.up.check
+        icon: "save"
+        title: qsTr("Download updates automatically")
+        detail: qsTr("Gets a new version in the background, about 35 MB, so that only the restart is left.")
+        Switch { checked: root.up.auto; rightPadding: 0; Accessible.name: qsTr("Download updates automatically"); onToggled: root.app.setAutoDownload(checked) }
+    }
     Expander {
         visible: root.up.canInstall
         icon: "restore"
