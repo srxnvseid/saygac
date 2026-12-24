@@ -1,0 +1,74 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "."
+
+Page {
+    id: root
+    required property var app
+    property var agents: []
+    property var models: []
+    readonly property var labels: ({ input: qsTr("Input"), cache_read: qsTr("Cache read"), cache_write_5m: qsTr("Cache write, short"), cache_write_1h: qsTr("Cache write, long"), output: qsTr("Output") })
+    title: qsTr("Agents")
+    function refresh() {
+        if (!visible) return
+        agents = app.agents()
+        const next = app.models()
+        // keep the price forms open while the numbers above them grow
+        if (JSON.stringify(next.map(m => [m.name, m.rates])) !== JSON.stringify(models.map(m => [m.name, m.rates]))) models = next
+    }
+    onVisibleChanged: refresh()
+    Component.onCompleted: refresh()
+    Connections { target: root.app; function onChanged() { root.refresh() } }
+
+    Repeater {
+        model: root.agents
+        Card {
+            required property var modelData
+            title: modelData.name
+            detail: modelData.text
+            icon: "agents"
+            iconColor: modelData.found ? modelData.colour : Theme.muted
+            Body { text: modelData.cost; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
+            Switch { visible: modelData.found; checked: modelData.on; rightPadding: 0; enabled: !root.app.demo; Accessible.name: qsTr("Log %1").arg(modelData.name); onToggled: root.app.useAgent(modelData.key, checked) }
+        }
+    }
+
+    Group { visible: root.models.length > 0; text: qsTr("Prices of the models you used") }
+    Caption { visible: root.models.length > 0; Layout.fillWidth: true; Layout.bottomMargin: 6; text: qsTr("US dollars per million tokens. Change a price if yours is different, and every cost is worked out again. Costs an agent reports itself stay as they are.") }
+    Repeater {
+        model: root.models
+        Expander {
+            id: price
+            required property var modelData
+            readonly property bool known: modelData.rates.length > 0
+            icon: !known && modelData.cost === "No price" ? "warn" : "money"
+            title: modelData.name
+            detail: known ? qsTr("Input $%1, output $%2").arg(modelData.rates[0]).arg(modelData.rates[4]) + (modelData.own ? qsTr("  ·  your price") : "")
+                : modelData.cost === "No price" ? qsTr("The price is not known. Add it to see what it cost.") : qsTr("The cost comes from the agent itself.")
+            GridLayout {
+                columns: root.width > 900 ? 5 : 3
+                columnSpacing: 10
+                rowSpacing: 10
+                Layout.fillWidth: true
+                Repeater {
+                    id: fields
+                    model: root.app.columns
+                    ColumnLayout {
+                        required property string modelData
+                        required property int index
+                        property alias value: field.text
+                        spacing: 4
+                        Caption { text: root.labels[modelData]; wrapMode: Text.NoWrap }
+                        TextField { id: field; text: price.known ? price.modelData.rates[index] : ""; Layout.fillWidth: true; Accessible.name: root.labels[modelData] }
+                    }
+                }
+            }
+            RowLayout {
+                spacing: 8
+                Button { text: qsTr("Save price"); onClicked: root.app.setPrice(price.modelData.name, root.app.columns.map((c, i) => fields.itemAt(i).value)) }
+                Button { visible: price.modelData.own; text: qsTr("Use the built-in price"); onClicked: root.app.setPrice(price.modelData.name, []) }
+            }
+        }
+    }
+}
