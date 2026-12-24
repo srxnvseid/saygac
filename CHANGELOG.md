@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
-## Unreleased
+## 0.3.1 (2026-12-24)
 
 - Changing screens no longer freezes the window on a long log. The sums are worked out in the background and kept until the log changes
 - Rows stay in place while an agent works, so clicks, tooltips and the keyboard focus are no longer lost every few seconds
