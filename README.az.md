@@ -2,13 +2,13 @@
 <h1 align="center">Saygac</h1>
 <p align="center"><b>Süni intellekt agentlərinizdə hər tapşırığın neçəyə başa gəldiyini görün.</b><br>
 Claude Code · Codex · OpenCode · Antigravity<br>
-<a href="README.md">English</a> · Azərbaycanca</p>
+<a href="README.md">English</a> · Azərbaycanca · <a href="README.ru.md">Русский</a></p>
 
 Saygac kiçik Windows proqramıdır. Agentlərinizin onsuz da saxladığı jurnalları oxuyur və token, qiymət və vaxtı təkcə
 ay üzrə yox, **tapşırıq üzrə** göstərir. Hər şey kompüterinizdə qalır. Proqramın dili hələlik ingiliscədir, şərtlər və
 məxfilik siyasəti azərbaycanca da var.
 
-![Əsas səhifə](docs/images/home.png)
+![Əsas səhifə: son 30 günün xərci, agentlər üzrə qrafik və davam edən tapşırıq](docs/images/home.png)
 
 ## Quraşdırma
 
@@ -22,24 +22,57 @@ qeydlərindəki ilə tutuşdurun, sonra **More info** və **Run anyway** seçin.
 ## Nə edir
 
 - **Tapşırıq üzrə qiymət.** Eyni Git budağındakı iş, agenti dəyişsəniz də, bir tapşırıqdır. `main` budağında hər sessiya ayrıca tapşırıqdır.
-- **Tapşırığı özünüz başladıb dayandıra bilərsiniz.** Həmin vaxt o qovluqda görülən hər iş ona yazılır.
+- **Tapşırığı özünüz başladıb dayandıra bilərsiniz.** Həmin vaxt agentlərinizin o qovluqda gördüyü hər iş ona yazılır.
 - **Siz işləyərkən yazır.** Yeni cavablar bir neçə saniyəyə agenti və modeli ilə birlikdə görünür.
-- **Ad dəyişmək, birləşdirmək, köçürmək** olur və hamısı geri qaytarılır.
+- **Ad dəyişmək, birləşdirmək, köçürmək.** Sessiyaları aid olduqları yerə qoyun. Hər dəyişikliyi geri qaytarmaq olar.
+- **Rəqəmlər hər yerdə eynidir.** Hər cavab yalnız bir tapşırığa aiddir, ona görə tapşırıqlar, sessiyalar, agentlər və cəmlər həmişə düz gəlir.
 - **Aylıq büdcə:** 80% və 100% olanda xəbər verir.
-- **Öz qiymətləriniz** və **CSV ixracı**.
+- **Öz qiymətləriniz.** Model yenidirsə və ya sizə daha ucuz başa gəlirsə, qiyməti özünüz yazın. Bilinməyən qiymət sıfır kimi yox, bilinməyən kimi göstərilir.
+- **CSV ixracı:** bütün məlumatlar.
+- **Yeniləmə** yalnız siz razı olanda quraşdırılır, əvvəlki versiyaya qayıtmaq da olar.
 
-Antigravity token saylarını sənədləşdirmədiyi üçün onun yalnız sessiyaları və vaxtı görünür.
+![İki agentli bir tapşırıq: qiymət, token növləri, modellər və sessiyalar](docs/images/task.png)
+
+## Nəyi oxuya bilir
+
+| Agent | Sessiyalar | Token və qiymət | Haradan oxuyur |
+|---|---|---|---|
+| Claude Code | Bəli | Bəli | `~/.claude/projects` |
+| Codex | Bəli | Bəli | `~/.codex/sessions` |
+| OpenCode | Bəli | Bəli, özü qiymət yazıbsa, həmin qiymət | `~/.local/share/opencode` |
+| Antigravity | Bəli | Xeyr, token saylarını sənədləşdirmir | `~/.gemini/antigravity` |
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` və `XDG_DATA_HOME` dəyişənləri nəzərə alınır.
 
 ## Qiymət haqqında
 
 Məbləğ eyni tokenlərin **API ilə** neçəyə başa gələcəyini göstərir. Abunəliyiniz varsa, planınızın qiymətini ödəyirsiniz,
-yəni bu sizin hesabınız deyil.
+yəni bu sizin hesabınız deyil. Keşin oxunması və yazılması, uzun sorğuların daha yüksək qiyməti, Claude üçün sürətli rejim
+və veb axtarış da hesaba qatılır. Endirimlər, vergilər, regional qiymətlər və Codex-in sürət rejimləri hesaba qatılmır.
+Qiymətlər yoxlanıldığı tarixlə birlikdə [prices.json](src/saygac/prices.json) faylındadır.
 
 ## Məxfilik
 
-Hesab, server və statistika yoxdur. Saygac yazdığınız sorğuları, cavabları və kodu heç vaxt saxlamır. Yalnız yeni versiya
+Hesab, server və statistika yoxdur. Saygac yazdığınız sorğuları, cavabları və kodu heç vaxt saxlamır. Kompüterinizdəki
+bazada yalnız rəqəmlər, sessiya başlıqları, qovluq yolları və budaq adları qalır. Proqram yalnız yeni versiyanı yoxlamaq
 üçün GitHub-a qoşulur, bunu da söndürə bilərsiniz.
 
-[Məxfilik siyasəti](src/saygac/legal/privacy.az.md) · [İstifadə şərtləri](src/saygac/legal/terms.az.md)
+[Məxfilik siyasəti](src/saygac/legal/privacy.az.md) · [İstifadə şərtləri](src/saygac/legal/terms.az.md) · [Təhlükəsizlik](SECURITY.md) (ingiliscə)
 
-Lisenziya: [MIT](LICENSE)
+## Mənbə kodundan işə salmaq
+
+```powershell
+git clone https://github.com/srxnvseid/saygac
+cd saygac
+python -m venv .venv
+.venv\Scripts\pip install -e .[dev]
+.venv\Scripts\python -m saygac --demo
+```
+
+`--demo` uydurma məlumat göstərir. Onsuz Saygac öz jurnallarınızı oxuyur. Quraşdırıcını özünüz yığmaq üçün
+[docs/BUILD.md](docs/BUILD.md) faylına baxın. Yeni agent əlavə etmək üçün [readers.py](src/saygac/readers.py) faylında bir sinif yazın.
+
+## Lisenziya
+
+[MIT](LICENSE). Saygac Anthropic, OpenAI, Google və ya OpenCode tərəfindən hazırlanmayıb və təsdiqlənməyib.
+[Saygac-da istifadə olunan başqa proqramlar](docs/THIRD-PARTY.md).
