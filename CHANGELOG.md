@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
+## 0.3.3 (2026-12-24)
+
+- Settings has a link to the GitHub page of the developer
+
 ## 0.3.2 (2026-12-24)
 
 - Clicking quickly from screen to screen no longer freezes the window while an agent works. It shows the last sums until the new ones are ready
