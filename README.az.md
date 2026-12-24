@@ -2,7 +2,7 @@
 <h1 align="center">Saygac</h1>
 <p align="center"><b>Süni intellekt agentlərinizdə hər tapşırığın neçəyə başa gəldiyini görün.</b><br>
 Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
-Kilo Code · Qwen Code · Goose · Pi · Antigravity<br>
+Kilo Code · Qwen Code · Goose · Pi · Antigravity · Grok Build · DeepSeek Harness · Kimi Code · Cursor<br>
 <a href="README.md">English</a> · Azərbaycanca · <a href="README.ru.md">Русский</a></p>
 
 Saygac kiçik Windows proqramıdır. Agentlərinizin onsuz da saxladığı jurnalları oxuyur və token, qiymət və vaxtı təkcə
@@ -29,6 +29,8 @@ qeydlərindəki ilə tutuşdurun, sonra **More info** və **Run anyway** seçin.
 - **Rəqəmlər hər yerdə eynidir.** Hər cavab yalnız bir tapşırığa aiddir, ona görə tapşırıqlar, sessiyalar, agentlər və cəmlər həmişə düz gəlir.
 - **Saatın yanında.** İkonun üzərinə gələndə bugünkü xərc görünür. Klikləyəndə agentlər üzrə bu gün, bu ay və davam edən tapşırıq açılır.
 - **Aylıq büdcə:** 80% və 100% olanda xəbər verir.
+- **Əslində nə qədər ödəyirsiniz:** planlarınızı və əlavə kreditləri yazın, istifadənizin API qiyməti ilə dəyərini və pulunuzun
+  təxminən nə qədərinin hər tapşırığa getdiyini görün.
 - **Öz qiymətləriniz.** Model yenidirsə və ya sizə daha ucuz başa gəlirsə, qiyməti özünüz yazın. Bilinməyən qiymət sıfır kimi yox, bilinməyən kimi göstərilir.
 - **CSV ixracı:** bütün məlumatlar.
 - **Yeniləmə** yalnız siz razı olanda quraşdırılır, əvvəlki versiyaya qayıtmaq da olar.
@@ -52,20 +54,25 @@ qeydlərindəki ilə tutuşdurun, sonra **More info** və **Run anyway** seçin.
 | Qwen Code | Bəli | Bəli | `~/.qwen/projects` |
 | Goose 1.42 və daha yeni | Bəli | Bəli, özü qiymət yazıbsa, həmin qiymət | `%APPDATA%\Block\goose` |
 | Pi | Bəli | Bəli, özü qiymət yazıbsa, həmin qiymət | `~/.pi/agent/sessions` |
-| Antigravity | Bəli | Xeyr, token saylarını sənədləşdirmir | `~/.gemini/antigravity` |
+| Antigravity | Bəli | Bəli | `~/.gemini/antigravity`, `antigravity-ide` |
+| Grok Build | Bəli | Bəli, özü qiymət yazıbsa, həmin qiymət | `~/.grok/sessions` |
+| DeepSeek Harness | Bəli | Bəli | `~/.dsh/sessions` |
+| Kimi Code | Bəli | Bəli | `~/.kimi-code/sessions`, `~/.kimi/sessions` |
+| Cursor | Bəli | Xeyr, onları onlayn hesabınızda saxlayır | `%APPDATA%\Cursor` |
 
 Claude Code, Codex, GitHub Copilot, OpenCode və Antigravity real jurnallarla yoxlanılıb. Qalanları dərc olunmuş jurnal formatlarına
 əsaslanır və uydurma fayllarla sınanıb. Rəqəm səhv görünsə, GitHub-da issue açın.
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR` və `XDG_DATA_HOME`
-dəyişənləri nəzərə alınır.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR`, `GROK_HOME`,
+`DSH_HOME`, `KIMI_CODE_HOME` və `XDG_DATA_HOME` dəyişənləri nəzərə alınır.
 
 ## Qiymət haqqında
 
 Məbləğ eyni tokenlərin **API ilə** neçəyə başa gələcəyini göstərir. Abunəliyiniz varsa, planınızın qiymətini ödəyirsiniz,
-yəni bu sizin hesabınız deyil. Keşin oxunması və yazılması, uzun sorğuların daha yüksək qiyməti, Claude üçün sürətli rejim
-və veb axtarış da hesaba qatılır. Endirimlər, vergilər, regional qiymətlər və Codex-in sürət rejimləri hesaba qatılmır.
-Qiymətlər yoxlanıldığı tarixlə birlikdə [prices.json](src/saygac/prices.json) faylındadır.
+yəni bu sizin hesabınız deyil. Keşin oxunması və yazılması, uzun sorğuların daha yüksək qiyməti, Claude üçün sürətli rejim və
+veb axtarış da hesaba qatılır. DeepSeek-in sıx saatlardakı yüksək qiyməti də nəzərə alınır, Çin bayramlarındakı endirimi isə
+yox. Endirimlər, vergilər, regional qiymətlər və Codex-in sürət rejimləri hesaba qatılmır. Qiymətlər yoxlanıldığı tarixlə
+birlikdə [prices.json](src/saygac/prices.json) faylındadır.
 
 ## Məxfilik
 

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 2 · 24 December 2026
+Version 3 · 24 December 2026
 
 **In short:** Saygac collects nothing about you. It reads the logs your AI coding agents already keep on this PC, adds up the tokens, and writes the result to a file on the same PC. Nothing is sent to the author or to anyone else.
 
@@ -17,7 +17,9 @@ Saygac is made by Said Sarukhanov (srxnvseid on GitHub). There is no account, no
 - **Gemini CLI, Qwen Code and Pi:** the session files in the .gemini, .qwen and .pi folders
 - **Cline, Roo Code and Kilo Code:** their task files in the folder of VS Code and similar editors, and in the .cline folder
 - **Goose:** its database
-- **Antigravity:** its list of conversations
+- **Antigravity:** its list of conversations and its conversation databases in the .gemini folder
+- **Grok Build, DeepSeek Harness and Kimi Code:** the session files in the .grok, .dsh, .kimi-code and .kimi folders
+- **Cursor:** the titles, times and folders of its conversations, in its database
 
 These files belong to the agents and also contain your prompts, the answers and parts of your code. Saygac goes through them to find the numbers. It never changes them. You can turn off each agent on the Agents page. Nothing is read before you accept this policy.
 
@@ -26,7 +28,7 @@ These files belong to the agents and also contain your prompts, the answers and 
 - The time, agent and model of each response, and its number of tokens and cost
 - The title the agent gave the session
 - The path of the folder and the name of the Git branch
-- The names of tasks you type in, your budget and your own prices
+- The names of tasks you type in, your budget, your own prices, and what you pay for your plans and extra credits
 
 **Saygac never keeps prompts, answers or code.** Keep in mind that a title or a folder name can still say something about your work.
 

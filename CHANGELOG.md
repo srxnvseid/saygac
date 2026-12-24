@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
+## 0.3.0 (2026-12-24)
+
+- Antigravity: tokens, models, cost and branches, also for its IDE. What a helper agent did counts for the conversation that called it
+- Four more agents: Grok Build, DeepSeek Harness and Kimi Code with tokens and cost, and the sessions of Cursor
+- Prices of Gemini 4 Argon, Grok, DeepSeek with its busy hours, Kimi, GLM, MiniMax, Mistral, Qwen 3.8 Max, Muse Wonder and Composer
+- What you really pay: type in your plans and extra credits, and see them next to the API value, with an estimated share for each task
+- Reading a database no longer leaves two small SQLite files next to it
+- The privacy policy is shown again, because more files are read
+
 ## 0.2.0 (2026-12-24)
 
 - Eight more agents: GitHub Copilot, Gemini CLI, Cline, Roo Code, Kilo Code, Qwen Code, Goose and Pi

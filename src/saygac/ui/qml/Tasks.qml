@@ -31,7 +31,7 @@ ListPage {
         required property var modelData
         width: ListView.view.width - 12
         item: modelData
-        detail: [modelData.agents, modelData.projects, modelData.sessions > 1 ? qsTr("%1 sessions").arg(modelData.sessions) : "", modelData.when].filter(x => x).join("  ·  ")
+        detail: [modelData.agents, modelData.projects, modelData.share ? qsTr("paid about %1").arg(modelData.share) : "", modelData.sessions > 1 ? qsTr("%1 sessions").arg(modelData.sessions) : "", modelData.when].filter(x => x).join("  ·  ")
         onClicked: root.openTask(modelData.key)
     }
 }

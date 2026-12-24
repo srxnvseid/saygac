@@ -111,6 +111,14 @@ Page {
         ProgressBar { from: 0; to: 1; value: root.app.budget ? Math.min(1, root.h.spentUsd / root.app.budget) : 0; Layout.preferredWidth: 220; Accessible.name: qsTr("Budget used") }
     }
 
+    Card {
+        visible: !!root.h.paid
+        Layout.topMargin: root.app.budget > 0 ? 0 : 10
+        icon: "money"
+        title: qsTr("You pay %1 this month, and your use so far is worth %2").arg(root.h.paid).arg(root.h.worth)
+        detail: qsTr("At API prices that is %1 for %2.").arg(root.h.times).arg(root.h.paidFor)
+    }
+
     Group { visible: root.h.live.length > 0; text: qsTr("Working now") }
     Repeater {
         model: root.h.live
@@ -130,7 +138,7 @@ Page {
         Line {
             required property var modelData
             item: modelData
-            detail: modelData.agents + "  ·  " + modelData.projects + "  ·  " + modelData.when
+            detail: [modelData.agents, modelData.projects, modelData.share ? qsTr("paid about %1").arg(modelData.share) : "", modelData.when].filter(x => x).join("  ·  ")
             Layout.fillWidth: true
             onClicked: root.openTask(modelData.key)
         }

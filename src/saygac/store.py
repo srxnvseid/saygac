@@ -113,6 +113,9 @@ class Store:
                          r.given, cost, task))
         self.db.execute("INSERT OR IGNORE INTO sessions (agent, id, title) VALUES (?, ?, '')", (r.agent, r.session))
 
+    def forget(self, uid: str) -> None:
+        self.db.execute("DELETE FROM responses WHERE uid = ?", (uid,))
+
     def reprice(self, prices: Prices) -> None:
         self.prices = prices
         rows = self.db.execute("SELECT uid, model, inp, read, w5, w1, out, searches, fast, ts FROM responses WHERE given IS NULL AND model != ''").fetchall()

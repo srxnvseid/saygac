@@ -15,9 +15,9 @@ from ..files import app_home, read_settings, save_settings
 from ..prices import COLUMNS, Prices, plain
 from ..readers import AGENTS, read_all
 from ..store import Store
-from ..views import COLOURS, Views, money
+from ..views import COLOURS, Views, money, new_plan
 
-TERMS = 2  # raise it when the terms or the privacy policy change, and they are shown again
+TERMS = 3  # raise it when the terms or the privacy policy change, and they are shown again
 EVERY = 5  # seconds between two looks at the agents' logs
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LEGAL = Path(__file__).parents[1] / "legal"
@@ -53,8 +53,10 @@ class Controller(QObject):
         self._progress.connect(self._on_progress)
         if demo_mode:
             demo.fill(self.store)
+            self.settings |= {"plans": demo.PLANS, "extras": {}}
         else:
             self._begin()
+        self._take_payments()
         self._daily = QTimer(self, interval=24 * 3600 * 1000)
         self._daily.timeout.connect(self._look_for_updates)
         self._daily.start()
@@ -188,12 +190,12 @@ class Controller(QObject):
                 text = "Its log could not be read this time. Saygac tries again on its own."
             elif not on:
                 text = "Turned off. What was logged before stays."
-            elif agent.key == "antigravity":
-                text = f"{mine['sessions'] if mine else 0} sessions. It does not document its token numbers, so only sessions and times are listed."
+            elif not getattr(agent, "counted", True):
+                text = f"{mine['sessions'] if mine else 0} sessions. It keeps its token numbers in your online account, so only sessions and times are listed."
             else:
                 text = f"{mine['sessions']} sessions, {mine['tokens'] or 0} tokens, last used {mine['when']}" if mine else "Found, nothing used yet"
             result.append({"key": agent.key, "name": agent.name, "text": text, "found": found, "on": on, "colour": COLOURS[agent.key],
-                           "cost": mine["cost"] if mine and agent.key != "antigravity" else ""})
+                           "cost": mine["cost"] if mine and getattr(agent, "counted", True) else ""})
         return sorted(result, key=lambda a: not a["found"])
 
     @Slot(str, str, result="QVariantList")
@@ -268,6 +270,34 @@ class Controller(QObject):
             self.settings["budget"] = value
         self._refresh()
         self._watch_budget()
+        return True
+
+    def _take_payments(self) -> None:
+        self.views.plans, self.views.extras = self.settings["plans"], self.settings["extras"]
+
+    @Slot(result="QVariantList")
+    def payments(self):
+        month = f"{date.today():%Y-%m}"
+        return [{"key": a["key"], "name": a["name"], "extra": self.views.extras.get(month, {}).get(a["key"], 0),
+                 "plan": self.views.pays(a["key"], month) - self.views.extras.get(month, {}).get(a["key"], 0)} for a in self.agents() if a["found"]]
+
+    @Slot("QVariantList", result=bool)
+    def setPayments(self, rows) -> bool:
+        """Rows of agent, plan each month and extra this month. An empty field is nothing."""
+        month, plans, extra = f"{date.today():%Y-%m}", dict(self.settings["plans"]), dict(self.settings["extras"].get(f"{date.today():%Y-%m}", {}))
+        try:
+            for key, *typed in rows:
+                plan, more = (float(str(v).replace("$", "").replace(",", ".").strip() or 0) for v in typed)
+                assert 0 <= plan < 1e6 and 0 <= more < 1e6
+                plans[key], extra[key] = new_plan(plans.get(key, []), plan, month), more
+        except (ValueError, AssertionError):
+            self.said.emit("bad", "Type what you pay as numbers, for example 20.")
+            return False
+        changes = {"plans": {k: v for k, v in plans.items() if v}, "extras": self.settings["extras"] | {month: {k: v for k, v in extra.items() if v}}}
+        self.settings = self.settings | changes if self._demo else save_settings(**changes)
+        self._take_payments()
+        self._refresh()
+        self.said.emit("good", "What you pay is saved.")
         return True
 
     @Slot(str, "QVariantList")

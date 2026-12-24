@@ -402,3 +402,189 @@ def test_tray_agrees_with_home(store):
     small, big = views.tray(50), views.home("today", 50)
     assert (small["cost"], small["tokens"], small["spent"], small["running"]) == (big["cost"], big["tokens"], big["spent"], big["running"])
     assert sum(a["usd"] for a in small["agents"]) == pytest.approx(sum(a["usd"] for a in big["agents"]))
+
+
+def test_deepseek_costs_more_at_busy_hours():
+    friday, saturday = 1797562800, 1797649200  # 18 and 19 December 2026, 03:00 UTC
+    assert Prices().cost("deepseek-flash", 1_000_000, 0, 0, 0, 0, ts=friday) == pytest.approx(0.3)
+    assert Prices().cost("deepseek-flash", 1_000_000, 0, 0, 0, 0, ts=saturday) == pytest.approx(0.15)
+    assert Prices().cost("deepseek-flash", 1_000_000, 0, 0, 0, 0, ts=friday - 30 * 86400) is None  # an older price that is not known
+
+
+def message(*pairs):
+    """A Protocol Buffers message."""
+    def number(n):
+        return bytes([n]) if n < 128 else bytes([n & 127 | 128]) + number(n >> 7)
+    return b"".join(number(k << 3) + number(v) if isinstance(v, int) else number(k << 3 | 2) + number(len(v)) + (v if isinstance(v, bytes) else v.encode()) for k, v in pairs)
+
+
+def antigravity(path, answers, steps, *about):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA journal_mode = WAL")
+    db.execute("CREATE TABLE gen_metadata (idx, data)")
+    db.execute("CREATE TABLE steps (idx, metadata, step_payload)")
+    db.execute("CREATE TABLE trajectory_metadata_blob (id, data)")
+    place = message((1, "file:///c:/nowhere/my%20app"), (4, "feature/z"))
+    db.execute("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)", (message((1, place), *about),))
+    db.executemany("INSERT INTO gen_metadata VALUES (?, ?)", enumerate(answers))
+    db.executemany("INSERT INTO steps VALUES (?, ?, 'SECRET')", enumerate(steps))
+    db.commit()
+    db.close()
+
+
+def test_antigravity(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(readers, "HOME", tmp_path)
+    root = tmp_path / ".gemini" / "antigravity"
+
+    def use(uid, inp, read, out):
+        return message((1, 1532), (2, inp), (3, out), (5, read), (9, out - 1), (10, 1), (11, uid))
+
+    def answer(uid, step, name="gemini-4-neon", **numbers):
+        return message((1, message((2, "SECRET"), (4, use(uid, **numbers)), (19, name))), (2, bytes([step])))
+
+    at = [message((1, message((1, 1796119200 + i)))) for i in range(3)]
+    one, two = answer("r1", 0, inp=100, read=0, out=7), answer("r2", 1, name="gemini-4-neon-h", inp=20, read=100, out=9)
+    failed, summary = message((1, message((4, message((1, 1532)))))), at[2] + message((9, use("r3", 5, 500, 3)))
+    antigravity(root / "conversations" / "a.db", [one, two, failed], [at[0], at[1], summary])
+    antigravity(root / "conversations" / "fork.db", [one, two], at)
+    antigravity(root / "conversations" / "helper.db", [answer("r4", 0, name="gemini-flash-worker-agy", inp=1, read=0, out=1)], at, (5, "a"), (6, "a"))
+    antigravity(root / "conversations" / "none.db", [], [])
+    db = sqlite3.connect(root / "conversation_summaries.db")
+    db.execute("CREATE TABLE conversation_summaries (conversation_id, title, last_modified_time, workspace_uris)")
+    db.executemany("INSERT INTO conversation_summaries VALUES (?, ?, '2026-12-01 10:00:00+00:00', '')", [("a", "Maps"), ("none", "Empty")])
+    db.commit()
+    db.close()
+    store.add(Response("antigravity:a", "antigravity", "a", 1.0, ""))  # how version 0.2.0 listed it
+    files = sorted(root.rglob("*"))
+    readers.Antigravity().read(store)
+    assert sorted(root.rglob("*")) == files  # nothing is left next to the databases
+    assert sorted(numbers(store)) == [(0, 0, 0, 0), (1, 0, 0, 1), (5, 500, 0, 3), (20, 100, 0, 9), (100, 0, 0, 7)] and silent(store)
+    assert {r["model"]: r["n"] for r in store.groups("model")} == {"": 1, "gemini-4-neon": 3, "gemini-4-hydrogen": 1}
+    assert store.groups("", where="model != ''")[0]["cost"] == pytest.approx((125 * 3 + 600 * 0.15 + 19 * 15 + 1.5 + 7.5) / 1e6)
+    assert set(tasks(store)) == {"branch|C:/nowhere/my app|feature/z", "session|antigravity|none"} and store.names()["session|antigravity|a"] == "Maps"
+
+
+def test_one_broken_conversation_does_not_stop_the_others(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(readers, "HOME", tmp_path)
+    place = tmp_path / ".gemini" / "antigravity" / "conversations"
+    whole = message((1, message((4, message((2, 1), (3, 1), (11, "r"))), (19, "gemini-4-neon"))), (2, 0))
+    antigravity(place / "a.db", [b"\xff"], [])
+    antigravity(place / "b.db", [whole], [message((1, message((1, 1796119200))))])
+    with pytest.raises(ValueError):
+        readers.Antigravity().read(store)
+    assert numbers(store) == [(1, 0, 0, 1)]
+
+
+def test_grok(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("GROK_HOME", str(tmp_path))
+    place = tmp_path / "sessions" / "app" / "s1"
+
+    def turn(n, **use):
+        return {"timestamp": 1796119200, "params": {"sessionId": "s1", "_meta": {"eventId": f"e{n}", "agentTimestampMs": 1796119200000 + n}, "update": {
+            "sessionUpdate": "turn_completed", "text": "SECRET", "usage": {"modelUsage": {"grok-4.7": {"inputTokens": 100, "cachedReadTokens": 60, "outputTokens": 7, "reasoningTokens": 5} | use}}}}}
+
+    lines(place / "updates.jsonl", [turn(1, costUsdTicks=5_000_000_000), turn(1, costUsdTicks=5_000_000_000), turn(2)])
+    (place / "summary.json").write_text(json.dumps({"info": {"cwd": "C:/nowhere/app"}}), encoding="utf-8")
+    readers.Grok().read(store)
+    row = store.groups("")[0]
+    assert numbers(store) == [(40, 60, 0, 7)] * 2 and silent(store) and row["projects"] == "C:/nowhere/app"
+    assert row["cost"] == pytest.approx(0.5 + (40 * 2 + 60 * 0.5 + 7 * 6) / 1e6)
+
+
+def test_kimi_old_and_new(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(readers, "HOME", tmp_path)
+    monkeypatch.delenv("KIMI_CODE_HOME", raising=False)
+    use = {"inputOther": 10, "inputCacheRead": 20, "inputCacheCreation": 3, "output": 4}
+    record = {"type": "usage.record", "usageScope": "turn", "time": 1796119200000, "model": "kimi-code/kimi-k3", "usage": use}
+    lines(tmp_path / ".kimi-code" / "sessions" / "w" / "s1" / "agents" / "main" / "wire.jsonl", [{"text": "SECRET"}, record, record | {"usageScope": "session"}])
+    (tmp_path / ".kimi-code" / "session_index.jsonl").write_text(json.dumps({"sessionId": "s1", "workDir": "C:/nowhere/app"}), encoding="utf-8")
+    old = {"timestamp": 1796119300.5, "message": {"type": "StatusUpdate", "payload": {"message_id": "m", "token_usage": {"input_other": 1, "input_cache_read": 2, "output": 5}}}}
+    lines(tmp_path / ".kimi" / "sessions" / "g" / "s2" / "wire.jsonl", [old, old])
+    readers.Kimi().read(store)
+    assert numbers(store) == [(10, 20, 3, 4), (1, 2, 0, 5)] and silent(store)
+    assert {r["session"]: (r["projects"], r["cost"]) for r in store.groups("session")} == {
+        "s1": ("C:/nowhere/app", pytest.approx((13 * 3 + 20 * 0.3 + 4 * 15) / 1e6)), "s2": ("", None)}
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_deepseek(store, tmp_path, monkeypatch, packed):
+    if packed and not readers.zstd:
+        pytest.skip("needs Python 3.14")
+    monkeypatch.setenv("DSH_HOME", str(tmp_path))
+    place = tmp_path / "sessions" / "app" / "s1"
+
+    def said(seq, step, out, kind="assistant/message", **more):
+        return {"type": kind, "seq": seq, "time": 1797649200000 + seq, "data": {"turn": 1, "step": step, "text": "SECRET", "message": {"source": {"model": "deepseek-flash"}},
+                "usage": {"inputTokens": 10, "cacheReadTokens": 20, "outputTokens": out, "reasoningTokens": 1}} | more}
+
+    rows = [{"type": "session", "id": "s1", "cwd": "C:/nowhere/app", "seedLength": 2}, said(1, 0, 99), said(2, 1, 3, "assistant/attempt", usage=None, stream=[
+        {"type": "chunk", "chunk": {"type": "usage", "usage": {"inputTokens": 10, "cacheReadTokens": 20, "outputTokens": 3}}}]),
+        {"type": "llm/retry-started", "data": {"turn": 1, "step": 1}}, said(4, 1, 5), said(5, 1, 6), said(6, None, 8, "compaction/summary")]
+    text = "".join(json.dumps(r) + "\n" for r in rows).encode()
+    lines(place / "session.jsonl", [said(9, 9, 50)])  # the same session in an older format
+    if packed:
+        (place / "session.v2.jsonl.zstd").write_bytes(readers.zstd.compress(text) + readers.zstd.compress(b"more" * 99)[:-3])
+    else:
+        (place / "session.v2.jsonl").write_bytes(text)
+    readers.DeepSeek().read(store)
+    assert numbers(store) == [(10, 20, 0, n) for n in (3, 6, 8)] and silent(store)
+    assert store.groups("")[0]["cost"] == pytest.approx((30 * 0.15 + 60 * 0.003 + 17 * 0.6) / 1e6)
+
+
+def test_cursor_lists_sessions_only(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    place = tmp_path / "Cursor" / "User" / "globalStorage"
+    place.mkdir(parents=True)
+    db = sqlite3.connect(place / "state.vscdb")
+    db.execute("CREATE TABLE cursorDiskKV (key TEXT UNIQUE, value BLOB)")
+    chat = {"name": "Map tiles", "createdAt": 1796119200000, "text": "SECRET", "workspaceIdentifier": {"uri": {"fsPath": "C:/nowhere/app"}}}
+    db.executemany("INSERT INTO cursorDiskKV VALUES (?, ?)", [("composerData:c1", json.dumps(chat)), ("composerData:c2", json.dumps({"createdAt": 1})), ("composerData:c3", None), ("bubbleId:c1:b", "SECRET")])
+    db.commit()
+    db.close()
+    readers.Cursor().read(store)
+    assert store.names() == {"session|cursor|c1": "Map tiles"} and silent(store)
+    assert Views(store).tasks("all")[0]["cost"] == "Not recorded"
+
+
+# ---------------------------------------------------------------- what the person really pays
+
+def noon(year, month, day=15):
+    return time.mktime((year, month, day, 12, 0, 0, 0, 0, -1))
+
+
+def test_what_was_paid_is_shared_out_completely(store):
+    add(store, "1", "a", ts=noon(2026, 10), inp=3_000_000)
+    add(store, "2", "b", ts=noon(2026, 10), inp=1_000_000)
+    add(store, "3", "b", ts=noon(2026, 11), inp=1_000_000)
+    add(store, "4", "c", ts=noon(2026, 11), agent="codex", model="gpt-6.2-sol")
+    add(store, "5", "d", ts=noon(2026, 11), model="mystery")
+    views = Views(store)
+    assert views.shares() == {} and views.tasks("all")[0]["share"] == ""
+    views.plans, views.extras = {"claude": [["", 20, "2026-10"], ["2026-11", 100, "2026-11"]]}, {"2026-11": {"claude": 5}}
+    assert views.shares() == {"session|claude|a": pytest.approx(15), "session|claude|b": pytest.approx(5 + 105)}
+    assert views.shares(noon(2026, 11, 1)) == {"session|claude|b": pytest.approx(105)}
+    assert views.task("session|claude|b")["share"] == "$110.00" and views.task("session|codex|c")["share"] == ""
+
+
+def test_plan_prices_keep_their_months():
+    from saygac.views import new_plan
+    assert new_plan([], 0, "2026-12") == []
+    first = new_plan([], 20, "2026-12")
+    assert first == [["", 20, "2026-12"]] and new_plan(first, 0, "2026-12") == []
+    assert new_plan(first, 200, "2026-12") == [["", 200, "2026-12"]]  # a mistake put right
+    later = new_plan(first, 100, "2027-02")
+    assert later == [["", 20, "2026-12"], ["2027-02", 100, "2027-02"]] and new_plan(first, 20, "2027-02") == first
+    assert new_plan(later, 0, "2027-03")[-1] == ["2027-03", 0, "2027-03"]  # cancelled, and the months before stay
+
+
+def test_paid_next_to_api_value(store):
+    add(store, "1", "a", ts=time.time(), inp=10_000_000)
+    add(store, "2", "b", ts=time.time(), agent="codex", model="gpt-6.2-sol")
+    views = Views(store)
+    assert views.home("today", 0)["paid"] == ""
+    views.plans = {"claude": [["", 20, "2026-12"]]}
+    home = views.home("today", 0)
+    assert (home["paid"], home["worth"], home["times"], home["paidFor"]) == ("$20.00", "$40.00", "2.0 times what you pay", "Claude Code")
+    views.plans = {"claude": [["", 80, "2026-12"]]}
+    assert views.paid()["times"] == "50% of what you pay"

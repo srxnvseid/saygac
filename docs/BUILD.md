@@ -20,7 +20,7 @@ no administrator is needed. Uninstalling keeps the log and settings.
 3. Publish. The tag and the file name must have this form, or Saygac does not offer the version:
 
 ```powershell
-gh release create v0.2.0 dist\Saygac-Setup-0.2.0.exe --title "Saygac 0.2.0" --notes-file notes.md
+gh release create v0.3.0 dist\Saygac-Setup-0.3.0.exe --title "Saygac 0.3.0" --notes-file notes.md
 ```
 
 Drafts and pre-releases are not offered to anyone. Do not replace the file of a published release or delete old ones,

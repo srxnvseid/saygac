@@ -1,6 +1,6 @@
 # Məxfilik siyasəti
 
-Versiya 2 · 24 dekabr 2026
+Versiya 3 · 24 dekabr 2026
 
 **Qısaca:** Saygac sizin haqqınızda heç nə toplamır. Süni intellekt agentlərinizin bu kompüterdə onsuz da saxladığı jurnalları oxuyur, tokenləri toplayır və nəticəni həmin kompüterdəki fayla yazır. Müəllifə və ya başqa birinə heç nə göndərilmir.
 
@@ -17,7 +17,9 @@ Saygac proqramını Səid Saruxanov (GitHub-da srxnvseid) hazırlayıb. Hesab, s
 - **Gemini CLI, Qwen Code və Pi:** .gemini, .qwen və .pi qovluqlarındakı sessiya faylları
 - **Cline, Roo Code və Kilo Code:** VS Code və oxşar redaktorların qovluğundakı, həmçinin .cline qovluğundakı tapşırıq faylları
 - **Goose:** onun məlumat bazası
-- **Antigravity:** söhbətlərin siyahısı
+- **Antigravity:** söhbətlərin siyahısı və .gemini qovluğundakı söhbət bazaları
+- **Grok Build, DeepSeek Harness və Kimi Code:** .grok, .dsh, .kimi-code və .kimi qovluqlarındakı sessiya faylları
+- **Cursor:** bazasındakı söhbətlərin başlığı, vaxtı və qovluğu
 
 Bu fayllar agentlərə məxsusdur və içində sizin yazdıqlarınız, cavablar və kodunuzun hissələri də var. Saygac rəqəmləri tapmaq üçün onlara baxır, amma heç vaxt dəyişmir. Hər agenti Agents səhifəsində söndürə bilərsiniz. Bu siyasəti qəbul etməyincə heç nə oxunmur.
 
@@ -26,7 +28,7 @@ Bu fayllar agentlərə məxsusdur və içində sizin yazdıqlarınız, cavablar 
 - Hər cavabın vaxtı, agenti, modeli, token sayı və qiyməti
 - Agentin sessiyaya verdiyi başlıq
 - Qovluğun yolu və Git budağının adı
-- Yazdığınız tapşırıq adları, büdcəniz və öz qiymətləriniz
+- Yazdığınız tapşırıq adları, büdcəniz, öz qiymətləriniz, planlarınıza və əlavə kreditlərə ödədiyiniz məbləğ
 
 **Saygac yazdığınız sorğuları, cavabları və kodu heç vaxt saxlamır.** Nəzərə alın ki, başlıq və ya qovluq adı da işiniz haqqında nəsə deyə bilər.
 

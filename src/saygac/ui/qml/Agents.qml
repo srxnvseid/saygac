@@ -8,11 +8,14 @@ Page {
     required property var app
     property var agents: []
     property var models: []
+    property var payments: []
     readonly property var labels: ({ input: qsTr("Input"), cache_read: qsTr("Cache read"), cache_write_5m: qsTr("Cache write, short"), cache_write_1h: qsTr("Cache write, long"), output: qsTr("Output") })
     title: qsTr("Agents")
     function refresh() {
         if (!visible) return
         agents = app.agents()
+        const pay = app.payments()
+        if (JSON.stringify(pay) !== JSON.stringify(payments)) payments = pay
         const next = app.models()
         // keep the price forms open while the numbers above them grow
         if (JSON.stringify(next.map(m => [m.name, m.rates])) !== JSON.stringify(models.map(m => [m.name, m.rates]))) models = next
@@ -40,6 +43,39 @@ Page {
         Layout.fillWidth: true
         Layout.topMargin: 4
         text: qsTr("Not found on this PC, and read as soon as you use them: %1.").arg(others.join(", "))
+    }
+
+    Group { visible: root.payments.length > 0; text: qsTr("What you really pay") }
+    Expander {
+        visible: root.payments.length > 0
+        icon: "money"
+        title: qsTr("Your plans and extra credits")
+        detail: qsTr("Type in what you pay, and Saygac shows what your use is worth and the share of each task.")
+        GridLayout {
+            columns: 3
+            columnSpacing: 12
+            rowSpacing: 8
+            Layout.fillWidth: true
+            Caption { text: qsTr("US dollars"); Layout.fillWidth: true }
+            Caption { text: qsTr("Plan, each month"); wrapMode: Text.NoWrap; Layout.preferredWidth: 130 }
+            Caption { text: qsTr("Extra, this month"); wrapMode: Text.NoWrap; Layout.preferredWidth: 130 }
+        }
+        Repeater {
+            id: pays
+            model: root.payments
+            RowLayout {
+                id: pay
+                required property var modelData
+                readonly property var typed: [modelData.key, plan.text, extra.text]
+                spacing: 12
+                Layout.fillWidth: true
+                Body { text: pay.modelData.name; Layout.fillWidth: true }
+                TextField { id: plan; text: pay.modelData.plan || ""; placeholderText: qsTr("None"); Layout.preferredWidth: 130; Accessible.name: qsTr("Plan of %1 each month").arg(pay.modelData.name) }
+                TextField { id: extra; text: pay.modelData.extra || ""; placeholderText: qsTr("None"); Layout.preferredWidth: 130; Accessible.name: qsTr("Extra for %1 this month").arg(pay.modelData.name) }
+            }
+        }
+        Caption { Layout.fillWidth: true; text: qsTr("The first price you save also counts for earlier months. If you change it in a later month, the months before keep the old one.") }
+        Button { text: qsTr("Save"); onClicked: root.app.setPayments(root.payments.map((p, i) => pays.itemAt(i).typed)) }
     }
 
     Group { visible: root.models.length > 0; text: qsTr("Prices of the models you used") }

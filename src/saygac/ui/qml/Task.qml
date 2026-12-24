@@ -62,7 +62,7 @@ Page {
                 ColumnLayout {
                     spacing: 0
                     Title { text: root.t.cost ?? ""; font.pixelSize: 36; wrapMode: Text.NoWrap }
-                    Caption { text: root.t.tokens ? qsTr("at API prices") : qsTr("This agent does not document its token numbers"); wrapMode: Text.NoWrap }
+                    Caption { text: root.t.tokens ? qsTr("at API prices") : qsTr("This agent keeps no token numbers on this PC"); wrapMode: Text.NoWrap }
                 }
                 Item { Layout.fillWidth: true }
                 Repeater {
@@ -76,6 +76,11 @@ Page {
                         Caption { text: modelData.b; wrapMode: Text.NoWrap }
                     }
                 }
+            }
+            Caption {
+                visible: !!root.t.share
+                Layout.fillWidth: true
+                text: qsTr("Its share of what you pay is about %1. This is an estimate: the price of each month is split among the tasks of that month by their cost at API prices, so it still changes until the month is over.").arg(root.t.share ?? "")
             }
             ColumnLayout {
                 visible: !!root.t.tokens

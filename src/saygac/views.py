@@ -9,7 +9,8 @@ from .readers import NAMES
 from .store import Store
 
 COLOURS = {"claude": "#e08a68", "codex": "#4cc2a0", "copilot": "#e87bb8", "opencode": "#9d97ff", "gemini": "#4f8ff7", "cline": "#e5c558", "roo": "#c98f5a",
-           "kilo": "#d8e06a", "qwen": "#b57bf0", "goose": "#a9b3bd", "pi": "#f2777a", "antigravity": "#7cc7f2"}
+           "kilo": "#d8e06a", "qwen": "#b57bf0", "goose": "#a9b3bd", "pi": "#f2777a", "antigravity": "#7cc7f2",
+           "grok": "#f0f0f0", "deepseek": "#5a62e8", "kimi": "#63d471", "cursor": "#8a7f72"}
 RANGES = {"today": 0, "week": 6, "month": 29}
 
 
@@ -58,9 +59,52 @@ def cost_text(row) -> str:
     return money(row["cost"]) + ("+" if row["unpriced"] else "")
 
 
+def new_plan(history: list, price: float, month: str) -> list:
+    """Prices of a plan as [from month, price, month it was typed in]. The first one counts for all months before too, and a later one from its month on."""
+    if history and history[-1][2] == month:
+        history = [*history[:-1], [history[-1][0], price, month]]  # typed in again, so the first try was a mistake
+    elif price != (history[-1][1] if history else 0):
+        history = [*history, [month if history else "", price, month]]
+    return history if any(h[1] for h in history) else []
+
+
 class Views:
     def __init__(self, store: Store):
         self.store = store
+        self.plans: dict[str, list] = {}  # by agent, see new_plan
+        self.extras: dict[str, dict[str, float]] = {}  # by month and agent
+
+    # ------------------------------------------------------------ what the person really pays
+
+    def pays(self, agent: str, month: str) -> float:
+        plan = next((price for start, price, _ in reversed(self.plans.get(agent, [])) if start <= month), 0)
+        return plan + self.extras.get(month, {}).get(agent, 0)
+
+    def shares(self, start: float = 0) -> dict[str, float]:
+        """What was paid, shared out among the tasks. Each month and agent on its own, by cost at API prices."""
+        paying = sorted(set(self.plans) | {a for m in self.extras.values() for a in m})
+        if not paying:
+            return {}
+        rows = self.store.db.execute(f"""SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, agent, task, sum(cost) AS cost, sum(CASE WHEN ts >= ? THEN cost END) AS part
+            FROM responses WHERE cost > 0 AND agent IN ({','.join('?' * len(paying))}) GROUP BY month, agent, task""", (start, *paying)).fetchall()
+        whole: dict[tuple, float] = {}
+        for r in rows:
+            whole[r["month"], r["agent"]] = whole.get((r["month"], r["agent"]), 0) + r["cost"]
+        found: dict[str, float] = {}
+        for r in rows:
+            if r["part"] and (paid := self.pays(r["agent"], r["month"])):
+                found[r["task"]] = found.get(r["task"], 0) + paid * r["part"] / whole[r["month"], r["agent"]]
+        return found
+
+    def paid(self) -> dict[str, Any]:
+        """This month: what is paid, and what the same use is worth at API prices. Only agents with a price count."""
+        now = datetime.now()
+        month, start = f"{now:%Y-%m}", now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
+        paying = {a: p for a in NAMES if (p := self.pays(a, month))}
+        used = [r for r in self.store.groups("agent", start) if r["agent"] in paying] if paying else []
+        total, worth = sum(paying.values()), sum(r["cost"] or 0 for r in used)
+        return {"paid": money(total) if paying else "", "paidUsd": total, "worth": money(worth) + ("+" if any(r["unpriced"] for r in used) else ""), "worthUsd": worth,
+                "times": "" if not paying else f"{worth / total:.1f} times what you pay" if worth >= total else f"{worth / total:.0%} of what you pay", "paidFor": ", ".join(NAMES[a] for a in paying)}
 
     def label(self, key: str, names: dict[str, str], ts: float = 0) -> str:
         if names.get(key):
@@ -80,9 +124,9 @@ class Views:
                           (("New input", r["inp"]), ("Read from cache", r["read"]), ("Written to cache", r["written"]), ("Output", r["out"]))]}
 
     def tasks(self, span: str, text: str = "", sort: str = "recent") -> list[dict[str, Any]]:
-        names, found = self.store.names(), []
+        names, shares, found = self.store.names(), self.shares(since(span)), []
         for r in self.store.groups("task", since(span)):
-            item = self.row(r) | {"key": r["task"], "name": self.label(r["task"], names, r["first"])}
+            item = self.row(r) | {"key": r["task"], "name": self.label(r["task"], names, r["first"]), "share": money(shares.get(r["task"]))}
             if text.lower() in f"{item['name']} {item['projects']} {item['agents']}".lower():
                 found.append(item)
         return sorted(found, key=lambda i: -i["usd"]) if sort == "cost" else found
@@ -109,7 +153,7 @@ class Views:
             return {}
         names, kind = self.store.names(), key.split("|", 1)[0]
         put_in = self.store.db.execute("SELECT count(*) FROM tasks WHERE into_task = ?", (key,)).fetchone()[0] + sum(t == key for t in self.store.moved.values())
-        return self.row(rows[0]) | {"key": key, "name": self.label(key, names, rows[0]["first"]), "kind": kind, "began": day(rows[0]["first"]), "changed": put_in > 0,
+        return self.row(rows[0]) | {"key": key, "name": self.label(key, names, rows[0]["first"]), "kind": kind, "began": day(rows[0]["first"]), "changed": put_in > 0, "share": money(self.shares().get(key)),
                                     "sessionList": self.sessions("all", "", "task = ?", (key,)), "modelList": self.models("all", "task = ?", (key,))}
 
     def bars(self, span: str) -> list[dict[str, Any]]:
@@ -163,4 +207,4 @@ class Views:
                 "sessions": total["sessions"], "active": lasting(total["active"] or 0), "unpriced": total["unpriced"] or 0, "unrecorded": total["unrecorded"] or 0,
                 "cached": f"{total['read'] / max(1, total['inp'] + total['read'] + total['written']):.0%}" if not empty else "",
                 "bars": self.bars(span), "top": self.tasks(span, sort="cost")[:5], "agents": sorted(agents, key=lambda a: -a["usd"]),
-                "live": [s for s in self.sessions("today") if s["live"]], "running": self.running()} | self.spent(budget)
+                "live": [s for s in self.sessions("today") if s["live"]], "running": self.running()} | self.spent(budget) | self.paid()

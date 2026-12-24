@@ -2,7 +2,7 @@
 <h1 align="center">Saygac</h1>
 <p align="center"><b>See what every task costs, across your AI coding agents.</b><br>
 Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
-Kilo Code · Qwen Code · Goose · Pi · Antigravity<br>
+Kilo Code · Qwen Code · Goose · Pi · Antigravity · Grok Build · DeepSeek Harness · Kimi Code · Cursor<br>
 English · <a href="README.az.md">Azərbaycanca</a> · <a href="README.ru.md">Русский</a></p>
 
 Saygac is a small Windows app that reads the logs your coding agents already keep, and shows tokens, cost and time
@@ -28,6 +28,8 @@ one in the release notes, then choose **More info** and **Run anyway**. Windows 
 - **One set of numbers.** Every response belongs to exactly one task, so tasks, sessions, agents and totals always agree.
 - **Next to the clock.** Point at the icon to see today's cost. Click it for today by agent, the month, and the running task.
 - **Monthly budget** with a notice at 80% and at 100%.
+- **What you really pay:** type in your plans and extra credits, and see what your use is worth at API prices and about how much
+  of your money went to each task.
 - **Your own prices** for models that are new or cheaper for you. Unknown prices are shown as unknown, never as zero.
 - **CSV export** of everything.
 - **Updates** when you say so, and a way back to an earlier version.
@@ -51,20 +53,25 @@ one in the release notes, then choose **More info** and **Run anyway**. Windows 
 | Qwen Code | Yes | Yes | `~/.qwen/projects` |
 | Goose 1.42 and newer | Yes | Yes, its own cost when it reports one | `%APPDATA%\Block\goose` |
 | Pi | Yes | Yes, its own cost when it reports one | `~/.pi/agent/sessions` |
-| Antigravity | Yes | No, it does not document its token numbers | `~/.gemini/antigravity` |
+| Antigravity | Yes | Yes | `~/.gemini/antigravity`, `antigravity-ide` |
+| Grok Build | Yes | Yes, its own cost when it reports one | `~/.grok/sessions` |
+| DeepSeek Harness | Yes | Yes | `~/.dsh/sessions` |
+| Kimi Code | Yes | Yes | `~/.kimi-code/sessions`, `~/.kimi/sessions` |
+| Cursor | Yes | No, it keeps them in your online account | `%APPDATA%\Cursor` |
 
 Claude Code, Codex, GitHub Copilot, OpenCode and Antigravity were tried with real logs. The others follow their published log
 formats and were tested with made-up files. If a number looks wrong, please open an issue.
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR` and `XDG_DATA_HOME`
-are respected.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR`, `GROK_HOME`,
+`DSH_HOME`, `KIMI_CODE_HOME` and `XDG_DATA_HOME` are respected.
 
 ## About the cost
 
-The amount is what the same tokens would cost **through the API**. With a subscription you pay your plan instead, so it
-is not your bill. It includes cache reads and writes, higher prices for long prompts, fast mode and web searches for
-Claude. It does not know about discounts, taxes, regional prices or Codex speed modes. Prices are in
-[prices.json](src/saygac/prices.json), with the date they were checked.
+The amount is what the same tokens would cost **through the API**. With a subscription you pay your plan instead, so it is
+not your bill. It includes cache reads and writes, higher prices for long prompts, fast mode and web searches for Claude.
+DeepSeek's higher prices at busy hours are included, but not its lower prices on Chinese public holidays. It does not know
+about discounts, taxes, regional prices or Codex speed modes. Prices are in [prices.json](src/saygac/prices.json), with the
+date they were checked.
 
 ## Privacy
 

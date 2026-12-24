@@ -15,6 +15,11 @@ from typing import Any, Iterator
 
 from .store import Response, Store
 
+try:
+    from compression import zstd  # part of Python from 3.14 on
+except ImportError:
+    zstd = None
+
 HOME = Path.home()
 
 
@@ -364,7 +369,9 @@ class Pi:
 
 
 def database(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)
+    """Opened so that nothing is written. Without `immutable`, SQLite puts two small files next to a database nobody has open."""
+    alone = not path.with_name(path.name + "-wal").exists()
+    return sqlite3.connect(f"{path.as_uri()}?mode=ro{'&immutable=1' if alone else ''}", uri=True, timeout=2)
 
 
 def changed(store: Store, path: Path) -> bool:
@@ -457,13 +464,171 @@ class Goose:
                                        inp=max(0, whole(inp) - whole(read) - whole(written)), read=whole(read), w5=whole(written), out=whole(out), given=cost or None))
 
 
-class Antigravity:
-    """Keeps no token numbers in a form it documents, so only its sessions are listed."""
+class Grok:
+    """Grok Build. It writes one row for each finished turn, with the cost in ten-billionths of a dollar."""
 
-    key, name = "antigravity", "Antigravity"
+    key, name = "grok", "Grok Build"
 
     def folders(self) -> list[Path]:
-        path = HOME / ".gemini" / "antigravity" / "conversation_summaries.db"
+        path = Path(os.environ.get("GROK_HOME") or HOME / ".grok") / "sessions"
+        return [path] if path.is_dir() else []
+
+    def read(self, store: Store) -> None:
+        for folder in self.folders():
+            for path in folder.glob("*/*/updates.jsonl"):
+                about = None
+                for line, _ in new_lines(store, path):
+                    if b'"turn_completed"' in line:
+                        about = about or self.about(path.with_name("summary.json"))
+                        self.turn(store, parse(line), path.parent.name, about)
+
+    @staticmethod
+    def about(path: Path) -> dict:
+        try:
+            return parse(path.read_bytes())
+        except OSError:
+            return {}
+
+    def turn(self, store: Store, row: dict, session: str, about: dict) -> None:
+        data = row.get("params") or {}
+        update, meta = data.get("update") or {}, data.get("_meta") or {}
+        use, info = update.get("usage"), about.get("info") or {}
+        moment = meta.get("agentTimestampMs") or whole(row.get("timestamp")) * 1000  # one is in milliseconds, the other in seconds
+        if update.get("sessionUpdate") != "turn_completed" or not isinstance(use, dict) or not moment:
+            return
+        session = data.get("sessionId") or session
+        for model, part in (use.get("modelUsage") or {about.get("current_model_id") or "unknown": use}).items():
+            total, read, written, out = (whole(part.get(k)) for k in ("inputTokens", "cachedReadTokens", "cacheCreationTokens", "outputTokens"))
+            if total + out:
+                store.add(Response(uid=f"grok:{session}:{meta.get('eventId') or moment}:{model}", agent=self.key, session=session, ts=when(int(moment)), model=model,
+                                   folder=info.get("cwd") or about.get("git_root_dir") or "", inp=max(0, total - read - written), read=read, w5=written, out=out,
+                                   given=whole(part.get("costUsdTicks")) / 1e10 or None))
+
+
+class Kimi:
+    """Kimi Code, and the older Kimi CLI."""
+
+    key, name = "kimi", "Kimi Code"
+
+    def folders(self) -> list[Path]:
+        roots = (Path(os.environ.get("KIMI_CODE_HOME") or HOME / ".kimi-code"), HOME / ".kimi")
+        return [r / "sessions" for r in roots if (r / "sessions").is_dir()]
+
+    def read(self, store: Store) -> None:
+        for folder in self.folders():
+            places = None
+            for path in folder.rglob("wire.jsonl"):
+                parts = path.relative_to(folder).parts
+                for line, _ in new_lines(store, path) if len(parts) in (3, 5) else ():
+                    if b'"usage.record"' in line or b'"token_usage"' in line:
+                        places = self.places(folder.parent) if places is None else places
+                        self.row(store, parse(line), parts, places)
+
+    @staticmethod
+    def places(root: Path) -> dict[str, str]:
+        """The folder of every session, and the model that the older version only writes in its settings."""
+        found = {}
+        for name in ("session_index.jsonl", "config.json"):
+            try:
+                rows = [parse(line) for line in (root / name).read_bytes().splitlines()] if name.endswith("l") else [parse((root / name).read_bytes())]
+            except OSError:
+                continue
+            for row in rows:
+                if isinstance(row.get("workDir"), str):
+                    found |= {str(k).replace("\\", "/").rsplit("/", 1)[-1]: row["workDir"] for k in (row.get("sessionId"), row.get("sessionDir")) if k}
+                elif isinstance(row.get("model"), str):
+                    found[""] = row["model"]
+        return found
+
+    def row(self, store: Store, row: dict, parts: tuple[str, ...], places: dict[str, str]) -> None:
+        said = row.get("message") if isinstance(row.get("message"), dict) else {}
+        old = (said.get("payload") or {}).get("token_usage") if said.get("type") == "StatusUpdate" else None
+        if row.get("type") == "usage.record" and row.get("usageScope") == "turn" and row.get("time"):  # the records of a whole session repeat its turns
+            use, moment, model = row.get("usage") or {}, row["time"], row.get("model") or "unknown"
+            numbers = [whole(use.get(k)) for k in ("inputOther", "inputCacheRead", "inputCacheCreation", "output")]
+            uid = f"{parts[-2]}:{moment}:{':'.join(map(str, numbers))}"
+        elif isinstance(old, dict) and row.get("timestamp"):
+            moment, model = row["timestamp"] * 1000, places.get("") or "unknown"
+            numbers = [whole(old.get(k)) for k in ("input_other", "input_cache_read", "input_cache_creation", "output")]
+            uid = said["payload"].get("message_id") or moment
+        else:
+            return
+        if sum(numbers):
+            inp, read, written, out = numbers
+            store.add(Response(uid=f"kimi:{parts[1]}:{uid}", agent=self.key, session=parts[1], ts=when(moment), model=model, folder=places.get(parts[1], ""),
+                               inp=inp, read=read, w5=written, out=out))
+
+
+class DeepSeek:
+    """DeepSeek Harness. Its logs are compressed, which needs Python 3.14 to read."""
+
+    key, name = "deepseek", "DeepSeek Harness"
+
+    def folders(self) -> list[Path]:
+        path = Path(os.environ.get("DSH_HOME") or HOME / ".dsh") / "sessions"
+        return [path] if path.is_dir() else []
+
+    def read(self, store: Store) -> None:
+        for folder in self.folders():
+            for place in folder.glob("*/*"):
+                logs = {int(m[1] or 0): p for p in place.glob("session*") if (m := re.fullmatch(r"session(?:\.v(\d+))?\.jsonl(?:\.zstd)?", p.name))}
+                if logs:  # an older version of the log stays next to the new one and says the same
+                    path = logs[max(logs)]
+                    if (zstd or path.suffix != ".zstd") and changed(store, path):
+                        self.log(store, place.name, self.unpacked(path.read_bytes()))
+                        store.commit()
+
+    @staticmethod
+    def unpacked(data: bytes) -> bytes:
+        """The finished part. The end of a log in use can be missing."""
+        if not data.startswith(b"\x28\xb5\x2f\xfd"):
+            return data
+        parts = []
+        while data:
+            piece = zstd.ZstdDecompressor()
+            try:
+                parts.append(piece.decompress(data))
+            except zstd.ZstdError:
+                break
+            data = piece.unused_data if piece.eof else b""
+        return b"".join(parts)
+
+    def log(self, store: Store, session: str, text: bytes) -> None:
+        folder, model, copied, tries, calls = "", "", 0, {}, {}
+        for line in text.splitlines():
+            if not any(k in line for k in (b'"session"', b'"request/header"', b'"llm/retry-started"', b'"usage"')):
+                continue
+            row = parse(line)
+            kind, data = row.get("type"), row.get("data") if isinstance(row.get("data"), dict) else {}
+            step = (data.get("turn"), data.get("step"))
+            if kind == "session":
+                session, folder, copied = row.get("id") or session, row.get("cwd") or "", whole(row.get("seedLength"))
+            elif kind == "request/header":
+                model = ((data.get("header") or {}).get("config") or {}).get("model") or model
+            elif kind == "llm/retry-started":
+                tries[step] = tries.get(step, 0) + 1
+            elif kind in ("assistant/message", "assistant/attempt", "compaction/summary") and row.get("time"):
+                use = data.get("usage") or next((c["usage"] for s in reversed(data.get("stream") or []) if (c := s.get("chunk") or {}).get("type") == "usage"), None)
+                if not isinstance(use, dict) or ("seq" in row and row["seq"] < copied):
+                    continue  # a session made from another one begins with a copy of it
+                source = (data.get("message") or {}).get("source") or {}
+                served = ((source.get("replayState") or {}).get("response") or {}).get("responseModel")
+                own = kind == "compaction/summary" or None in step
+                # a later row for the same step replaces the one before it, unless the step was tried again
+                calls[row.get("seq", row["time"]) if own else (*step, tries.get(step, 0))] = (row["time"], served or source.get("model") or model or "unknown", use)
+        for at, (moment, name, use) in calls.items():
+            inp, read, written, out = (whole(use.get(k)) for k in ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens"))
+            if inp + read + written + out:
+                store.add(Response(uid=f"deepseek:{session}:{at}", agent=self.key, session=session, ts=when(moment), model=name, folder=folder, inp=inp, read=read, w5=written, out=out))
+
+
+class Cursor:
+    """Keeps its token numbers in the online account and not on this PC, so only its sessions are listed."""
+
+    key, name, counted = "cursor", "Cursor", False
+
+    def folders(self) -> list[Path]:
+        path = Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming") / "Cursor" / "User" / "globalStorage" / "state.vscdb"
         return [path] if path.exists() else []
 
     def read(self, store: Store) -> None:
@@ -471,12 +636,146 @@ class Antigravity:
             if not changed(store, path):
                 continue
             with closing(database(path)) as db:
-                for sid, title, ts, places in db.execute("SELECT conversation_id, title, last_modified_time, workspace_uris FROM conversation_summaries"):
-                    try:
-                        moment = when(ts)
-                    except ValueError:
-                        continue
-                    store.title(self.key, sid, title or "")
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'cursorDiskKV'").fetchone():
+                    continue
+                # only these fields leave the database, never what was said
+                for key, title, begun, last, folder in db.execute(
+                        "SELECT key, v ->> '$.name', v ->> '$.createdAt', v ->> '$.lastUpdatedAt', v ->> '$.workspaceIdentifier.uri.fsPath' FROM (SELECT key, CAST(value AS TEXT) AS v "
+                        "FROM cursorDiskKV WHERE key >= 'composerData:' AND key < 'composerData;') WHERE json_valid(v)"):
+                    sid = key.split(":", 1)[1]
+                    if isinstance(last or begun, (int, float)) and title:  # one without a title was never used
+                        store.title(self.key, sid, str(title))
+                        store.add(Response(uid=f"cursor:{sid}", agent=self.key, session=sid, ts=when(last or begun), model="", folder=str(folder or "")))
+
+
+def fields(data: bytes) -> dict[int, list]:
+    """The numbered fields of one Protocol Buffers message."""
+    found, at, end = {}, 0, len(data)
+
+    def number() -> int:
+        nonlocal at
+        value = shift = 0
+        while at < end and shift < 70:
+            byte = data[at]
+            at += 1
+            value |= (byte & 127) << shift
+            if byte < 128:
+                return value
+            shift += 7
+        raise ValueError("not a message")
+
+    while at < end:
+        tag = number()
+        if tag & 7 == 0:
+            value = number()
+        else:
+            size = {1: 8, 5: 4}.get(tag & 7) or (number() if tag & 7 == 2 else end + 1)
+            value, at = data[at:at + size], at + size
+            if at > end:
+                raise ValueError("not a message")
+        found.setdefault(tag >> 3, []).append(value)
+    return found
+
+
+class Antigravity:
+    """Writes a Protocol Buffers message for every answer. The numbers of the fields are the ones its own program defines."""
+
+    key, name = "antigravity", "Antigravity"
+    WORKERS = {"gemini-flash-worker-agy": "gemini-4-hydrogen", "gemini-pro-orchestrator-g1-pro": "gemini-4-argon"}  # as Antigravity names them on screen
+
+    def folders(self) -> list[Path]:
+        roots = [HOME / ".gemini" / n for n in ("antigravity", "antigravity-ide", "antigravity-acp")]
+        return [r for r in roots if (r / "conversations").is_dir() or (r / "conversation_summaries.db").exists()]
+
+    def read(self, store: Store) -> None:
+        problem, used = None, set()
+        for root in self.folders():
+            for path in root.glob("conversations/*.db"):
+                try:
+                    if changed(store, path):
+                        store.set_place(path, int(self.conversation(store, path)), store.place(path)[1])
+                        store.commit()
+                except (sqlite3.Error, ValueError) as exc:  # the others are still read
+                    store.undo()
+                    problem = exc
+                if store.place(path)[0]:
+                    used.add(path.stem)
+        for root in self.folders():
+            path = root / "conversation_summaries.db"
+            if path.exists() and changed(store, path):
+                self.summaries(store, path, used)
+                store.commit()
+        if problem:
+            raise problem
+
+    def conversation(self, store: Store, path: Path) -> bool:
+        """Every answer of one conversation. False when it has no numbers."""
+        with closing(database(path)) as db:
+            if len(db.execute("SELECT 1 FROM sqlite_master WHERE name IN ('gen_metadata', 'steps', 'trajectory_metadata_blob')").fetchall()) < 3:
+                return False
+            about = next((fields(r[0]) for r in db.execute("SELECT data FROM trajectory_metadata_blob") if r[0]), {})
+            steps = {idx: fields(data) for idx, data in db.execute("SELECT idx, metadata FROM steps") if data}
+            answers = [fields(r[0]) for r in db.execute("SELECT data FROM gen_metadata ORDER BY idx") if r[0]]
+        place = fields(about[1][0]) if 1 in about else {}
+        # what a helper agent did belongs to the conversation that called it
+        session = (about.get(6) or about.get(5) or [b""])[0].decode() or path.stem
+        folder, branch = self.place(((place.get(1) or about.get(7) or [b""])[0]).decode()), (place.get(4) or [b""])[0].decode()
+        times = {idx: fields(step[1][0]).get(1, [0])[0] for idx, step in steps.items() if 1 in step}
+        found, names = {}, {}
+        for idx, answer in enumerate(answers):
+            chat = fields(answer[1][0]) if 1 in answer else {}
+            if 4 not in chat:
+                continue
+            use, model = fields(chat[4][0]), self.model((chat.get(19) or [b""])[0].decode())
+            if model:
+                names[use.get(1, [0])[0]] = model
+            moment = next((times[i] for i in self.indices(answer.get(2, [])) if times.get(i)), 0)
+            found[(use.get(11) or [b""])[0].decode() or f"{path.stem}:{idx}"] = (moment, model, use)
+        for idx, step in steps.items():  # summaries of a long conversation are only written here
+            if 9 in step:
+                use = fields(step[9][0])
+                found.setdefault((use.get(11) or [b""])[0].decode() or f"{path.stem}:step{idx}", (times.get(idx, 0), "", use))
+        any_used = False
+        for uid, (moment, model, use) in found.items():
+            number, inp, out, written, read = (whole(use.get(k, [0])[0]) for k in (1, 2, 3, 4, 5))
+            if moment and inp + out + written + read:
+                any_used = True
+                store.add(Response(uid=f"antigravity:{uid}", agent=self.key, session=session, ts=moment, model=model or names.get(number) or f"antigravity-model-{number}",
+                                   folder=folder, branch=branch, inp=inp, read=read, w5=written, out=out))
+        if any_used:
+            store.forget(f"antigravity:{path.stem}")  # listed without numbers before
+        return any_used
+
+    def model(self, name: str) -> str:
+        """The name in price lists. Antigravity adds how hard the model thinks, and its own short marks."""
+        return self.WORKERS.get(name) or re.sub(r"(-(n|h|tiered|trial|low|medium|high|xhigh|thinking))+$", "", name)
+
+    @staticmethod
+    def indices(values: list) -> list[int]:
+        """Numbers that are packed together, or written one by one."""
+        found = []
+        for value in values:
+            if isinstance(value, int):
+                found.append(value)
+                continue
+            number = shift = 0
+            for byte in value:
+                number |= (byte & 127) << shift
+                shift += 7
+                if byte < 128:
+                    found.append(number)
+                    number = shift = 0
+        return found
+
+    def summaries(self, store: Store, path: Path, used: set[str]) -> None:
+        with closing(database(path)) as db:
+            for sid, title, ts, places in db.execute("SELECT conversation_id, title, last_modified_time, workspace_uris FROM conversation_summaries"):
+                store.title(self.key, sid, title or "")
+                try:
+                    moment = when(ts)
+                except ValueError:
+                    continue
+                if sid not in used:
                     store.add(Response(uid=f"antigravity:{sid}", agent=self.key, session=sid, ts=moment, model="", folder=self.place(places)))
 
     @staticmethod
@@ -491,7 +790,7 @@ class Antigravity:
         return unquote(urlparse(first).path).lstrip("/") if first.startswith("file:") else first
 
 
-AGENTS = (Claude(), Codex(), Copilot(), OpenCode(), Gemini(), Cline(), Roo(), Kilo(), Qwen(), Goose(), Pi(), Antigravity())
+AGENTS = (Claude(), Codex(), Copilot(), OpenCode(), Gemini(), Cline(), Roo(), Kilo(), Qwen(), Goose(), Pi(), Antigravity(), Grok(), DeepSeek(), Kimi(), Cursor())
 NAMES = {a.key: a.name for a in AGENTS}
 
 

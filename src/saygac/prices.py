@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 TABLE = json.loads((Path(__file__).parent / "prices.json").read_text(encoding="utf-8"))
@@ -15,6 +15,14 @@ def plain(model: str) -> str:
     name = model.lower().rsplit("/", 1)[-1]
     name = re.sub(r"\[.*?\]$", "", name)
     return re.sub(r"-(\d{8}|\d{4}-\d{2}-\d{2})$", "", name)
+
+
+def busy(name: str, ts: float | None) -> bool:
+    """Whether a model cost more at that moment, because its maker charges more at busy hours on weekdays."""
+    if name not in TABLE["peak"]["models"] or ts is None:
+        return False
+    moment = datetime.fromtimestamp(ts, timezone.utc)
+    return moment.weekday() < 5 and any(start <= moment.hour < stop for start, stop in TABLE["peak"]["utc_hours"])
 
 
 class Prices:
@@ -43,5 +51,7 @@ class Prices:
             if fast:
                 times = next((t for start, t in TABLE["fast_times"].items() if name.startswith(start)), 1)
                 into, outof = into * times, outof * times
+            if busy(name, ts):
+                into, outof = into * TABLE["peak"]["times"], outof * TABLE["peak"]["times"]
         i, r, a, b, o = rates
         return ((inp * i + read * r + w5 * a + w1 * b) * into + out * o * outof) / 1e6 + searches * TABLE["web_search"]
