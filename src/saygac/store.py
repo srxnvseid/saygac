@@ -103,7 +103,7 @@ class Store:
 
     def add(self, r: Response) -> None:
         project = project_of(r.folder)
-        cost = r.given if r.given is not None else self.prices.cost(r.model, r.inp, r.read, r.w5, r.w1, r.out, r.searches, r.fast) if r.model else None
+        cost = r.given if r.given is not None else self.prices.cost(r.model, r.inp, r.read, r.w5, r.w1, r.out, r.searches, r.fast, r.ts) if r.model else None
         task = self.task_for(r.agent, r.session, r.ts, project, r.branch)
         # a response seen again only replaces the row when it has grown or moved on
         self.db.execute("INSERT INTO responses VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET ts = excluded.ts, inp = excluded.inp, "
@@ -115,8 +115,8 @@ class Store:
 
     def reprice(self, prices: Prices) -> None:
         self.prices = prices
-        rows = self.db.execute("SELECT uid, model, inp, read, w5, w1, out, searches, fast FROM responses WHERE given IS NULL AND model != ''").fetchall()
-        self.db.executemany("UPDATE responses SET cost = ? WHERE uid = ?", [(prices.cost(*tuple(r)[1:8], bool(r[8])), r[0]) for r in rows])
+        rows = self.db.execute("SELECT uid, model, inp, read, w5, w1, out, searches, fast, ts FROM responses WHERE given IS NULL AND model != ''").fetchall()
+        self.db.executemany("UPDATE responses SET cost = ? WHERE uid = ?", [(prices.cost(*tuple(r)[1:8], bool(r[8]), r[9]), r[0]) for r in rows])
         self.commit()
 
     # ------------------------------------------------------------ tasks

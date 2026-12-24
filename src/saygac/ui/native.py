@@ -4,11 +4,14 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
+QML = Path(__file__).parent / "qml"
 WINDOWS_11 = 22000
+CORNERS, ROUND = 33, 2
 CAPTION_COLOR = 35
 
 
@@ -25,6 +28,13 @@ def paint_title_bar(window) -> None:
         value = ctypes.c_int(c.red() | c.green() << 8 | c.blue() << 16)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(
             ctypes.c_void_p(int(window.winId())), CAPTION_COLOR, ctypes.byref(value), ctypes.sizeof(value))
+
+
+def round_corners(window) -> None:
+    """Windows 11 gives round corners and a shadow only to windows that ask for them when they have no title bar."""
+    if sys.platform == "win32" and sys.getwindowsversion().build >= WINDOWS_11:
+        value = ctypes.c_int(ROUND)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(window.winId())), CORNERS, ctypes.byref(value), ctypes.sizeof(value))
 
 
 class OneWindow(QObject):

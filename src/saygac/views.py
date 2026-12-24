@@ -8,7 +8,8 @@ from typing import Any
 from .readers import NAMES
 from .store import Store
 
-COLOURS = {"claude": "#e08a68", "codex": "#4cc2a0", "opencode": "#9d97ff", "antigravity": "#62a8f5"}
+COLOURS = {"claude": "#e08a68", "codex": "#4cc2a0", "copilot": "#e87bb8", "opencode": "#9d97ff", "gemini": "#4f8ff7", "cline": "#e5c558", "roo": "#c98f5a",
+           "kilo": "#d8e06a", "qwen": "#b57bf0", "goose": "#a9b3bd", "pi": "#f2777a", "antigravity": "#7cc7f2"}
 RANGES = {"today": 0, "week": 6, "month": 29}
 
 
@@ -135,20 +136,31 @@ class Views:
                            "parts": [{"share": s[a] / top, "colour": COLOURS[a]} for a in COLOURS if a in s]})
         return result
 
+    def running(self) -> dict[str, Any] | None:
+        now = self.store.running()
+        if not now:
+            return None
+        used = self.store.groups("task", 0, "task = ?", (now["key"],))
+        return {"key": now["key"], "name": now["name"], "project": short(now["project"]) if now["project"] else "Any folder",
+                "since": day(now["start"]), "cost": cost_text(used[0]) if used else "$0", "tokens": tokens(used[0]["tokens"]) if used else "0", "used": bool(used)}
+
+    def spent(self, budget: float) -> dict[str, Any]:
+        month = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
+        value = self.store.db.execute("SELECT coalesce(sum(cost), 0) FROM responses WHERE ts >= ?", (month,)).fetchone()[0]
+        return {"spent": money(value), "spentUsd": value, "budget": budget, "budgetText": money(budget)}
+
+    def tray(self, budget: float) -> dict[str, Any]:
+        start = since("today")
+        total, agents = self.store.groups("", start)[0], [self.row(r) | {"name": NAMES[r["agent"]]} for r in self.store.groups("agent", start)]
+        return {"cost": money(total["cost"] or 0), "tokens": tokens(total["tokens"] or 0), "agents": sorted(agents, key=lambda a: -a["usd"]),
+                "running": self.running()} | self.spent(budget)
+
     def home(self, span: str, budget: float) -> dict[str, Any]:
         start, total = since(span), self.store.groups("", since(span))[0]
         agents = [self.row(r) | {"name": NAMES[r["agent"]]} for r in self.store.groups("agent", start)]
-        month = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
-        spent = self.store.db.execute("SELECT coalesce(sum(cost), 0) FROM responses WHERE ts >= ?", (month,)).fetchone()[0]
-        running, item = self.store.running(), None
-        if running:
-            used = self.store.groups("task", 0, "task = ?", (running["key"],))
-            item = {"key": running["key"], "name": running["name"], "project": short(running["project"]) if running["project"] else "Any folder",
-                    "since": day(running["start"]), "cost": cost_text(used[0]) if used else "$0", "tokens": tokens(used[0]["tokens"]) if used else "0", "used": bool(used)}
         empty = not total["n"]
         return {"empty": empty, "cost": "$0" if empty or total["cost"] is None else money(total["cost"]), "tokens": tokens(total["tokens"] or 0),
                 "sessions": total["sessions"], "active": lasting(total["active"] or 0), "unpriced": total["unpriced"] or 0, "unrecorded": total["unrecorded"] or 0,
                 "cached": f"{total['read'] / max(1, total['inp'] + total['read'] + total['written']):.0%}" if not empty else "",
                 "bars": self.bars(span), "top": self.tasks(span, sort="cost")[:5], "agents": sorted(agents, key=lambda a: -a["usd"]),
-                "live": [s for s in self.sessions("today") if s["live"]], "running": item,
-                "budget": budget, "spent": money(spent), "spentUsd": spent, "budgetText": money(budget)}
+                "live": [s for s in self.sessions("today") if s["live"]], "running": self.running()} | self.spent(budget)

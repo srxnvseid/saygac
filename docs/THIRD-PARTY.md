@@ -12,4 +12,7 @@ The installed app includes these. Saygac's own code is under the MIT licence.
 | PyInstaller's starter | GPL v2 with an exception for the apps it builds | https://pyinstaller.org |
 | Microsoft Visual C++ runtime | Microsoft redistributable | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
 
+The log formats of several agents were checked against the documentation of [CodeBurn](https://github.com/getagentseal/codeburn)
+(MIT). Saygac contains none of its code.
+
 Qt and PySide6 are separate files in the program folder, so you can replace them with your own builds.

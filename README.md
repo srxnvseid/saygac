@@ -1,7 +1,8 @@
 <p align="center"><img src="src/saygac/ui/qml/icons/app.svg" width="88" alt=""></p>
 <h1 align="center">Saygac</h1>
 <p align="center"><b>See what every task costs, across your AI coding agents.</b><br>
-Claude Code · Codex · OpenCode · Antigravity<br>
+Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
+Kilo Code · Qwen Code · Goose · Pi · Antigravity<br>
 English · <a href="README.az.md">Azərbaycanca</a> · <a href="README.ru.md">Русский</a></p>
 
 Saygac is a small Windows app that reads the logs your coding agents already keep, and shows tokens, cost and time
@@ -25,10 +26,13 @@ one in the release notes, then choose **More info** and **Run anyway**. Windows 
 - **Logs while you work.** New responses show up within seconds, with the agent and model that wrote them.
 - **Rename, merge and move.** Put sessions where they belong. Every change can be undone.
 - **One set of numbers.** Every response belongs to exactly one task, so tasks, sessions, agents and totals always agree.
+- **Next to the clock.** Point at the icon to see today's cost. Click it for today by agent, the month, and the running task.
 - **Monthly budget** with a notice at 80% and at 100%.
 - **Your own prices** for models that are new or cheaper for you. Unknown prices are shown as unknown, never as zero.
 - **CSV export** of everything.
 - **Updates** when you say so, and a way back to an earlier version.
+
+<img src="docs/images/tray.png" width="300" alt="Next to the clock: today by agent, the month and the running task">
 
 ![One task with two agents: cost, kinds of tokens, models and sessions](docs/images/task.png)
 
@@ -38,10 +42,22 @@ one in the release notes, then choose **More info** and **Run anyway**. Windows 
 |---|---|---|---|
 | Claude Code | Yes | Yes | `~/.claude/projects` |
 | Codex | Yes | Yes | `~/.codex/sessions` |
+| GitHub Copilot, command line and VS Code agent | Yes | Yes, its own cost | `~/.copilot/session-state` |
 | OpenCode | Yes | Yes, its own cost when it reports one | `~/.local/share/opencode` |
+| Gemini CLI | Yes | Yes | `~/.gemini/tmp` |
+| Cline | Yes | Yes, its own cost when it reports one | VS Code, `~/.cline/data` |
+| Roo Code | Yes | Yes, its own cost when it reports one | VS Code |
+| Kilo Code | Yes | Yes, its own cost when it reports one | VS Code, `~/.local/share/kilo` |
+| Qwen Code | Yes | Yes | `~/.qwen/projects` |
+| Goose 1.42 and newer | Yes | Yes, its own cost when it reports one | `%APPDATA%\Block\goose` |
+| Pi | Yes | Yes, its own cost when it reports one | `~/.pi/agent/sessions` |
 | Antigravity | Yes | No, it does not document its token numbers | `~/.gemini/antigravity` |
 
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_DATA_HOME` are respected.
+Claude Code, Codex, GitHub Copilot, OpenCode and Antigravity were tried with real logs. The others follow their published log
+formats and were tested with made-up files. If a number looks wrong, please open an issue.
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR` and `XDG_DATA_HOME`
+are respected.
 
 ## About the cost
 
@@ -73,5 +89,5 @@ To add an agent, write one class in [readers.py](src/saygac/readers.py).
 
 ## Licence
 
-[MIT](LICENSE). Not made or approved by Anthropic, OpenAI, Google or OpenCode.
+[MIT](LICENSE). Not made or approved by the makers of any of these agents.
 [Other people's software in Saygac](docs/THIRD-PARTY.md).

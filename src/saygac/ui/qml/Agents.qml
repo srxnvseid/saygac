@@ -22,16 +22,24 @@ Page {
     Connections { target: root.app; function onChanged() { root.refresh() } }
 
     Repeater {
-        model: root.agents
+        model: root.agents.filter(a => a.found)
         Card {
             required property var modelData
             title: modelData.name
             detail: modelData.text
             icon: "agents"
-            iconColor: modelData.found ? modelData.colour : Theme.muted
+            iconColor: modelData.colour
             Body { text: modelData.cost; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
-            Switch { visible: modelData.found; checked: modelData.on; rightPadding: 0; enabled: !root.app.demo; Accessible.name: qsTr("Log %1").arg(modelData.name); onToggled: root.app.useAgent(modelData.key, checked) }
+            Switch { checked: modelData.on; rightPadding: 0; enabled: !root.app.demo; Accessible.name: qsTr("Log %1").arg(modelData.name); onToggled: root.app.useAgent(modelData.key, checked) }
         }
+    }
+
+    Caption {
+        readonly property var others: root.agents.filter(a => !a.found).map(a => a.name)
+        visible: others.length > 0
+        Layout.fillWidth: true
+        Layout.topMargin: 4
+        text: qsTr("Not found on this PC, and read as soon as you use them: %1.").arg(others.join(", "))
     }
 
     Group { visible: root.models.length > 0; text: qsTr("Prices of the models you used") }

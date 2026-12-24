@@ -1,6 +1,6 @@
 # Terms of use
 
-Version 1 · 24 December 2026
+Version 2 · 24 December 2026
 
 **In short:** Saygac is free and open source. It shows estimates, not bills, and comes without any warranty.
 
@@ -32,7 +32,7 @@ Only the invoice of your provider counts. Do not use Saygac alone to bill a clie
 
 ## 5. No connection to the makers of the agents
 
-Saygac is an independent project. It is not made, approved or supported by Anthropic, OpenAI, Google, OpenCode or Microsoft. Their names belong to them and are only used to say what Saygac works with.
+Saygac is an independent project. It is not made, approved or supported by Anthropic, OpenAI, Google, GitHub, Microsoft or the makers of any other agent it reads. Their names belong to them and are only used to say what Saygac works with.
 
 ## 6. No warranty
 

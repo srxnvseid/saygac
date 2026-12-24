@@ -17,7 +17,7 @@ from ..readers import AGENTS, read_all
 from ..store import Store
 from ..views import COLOURS, Views, money
 
-TERMS = 1  # raise it when the terms or the privacy policy change, and they are shown again
+TERMS = 2  # raise it when the terms or the privacy policy change, and they are shown again
 EVERY = 5  # seconds between two looks at the agents' logs
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LEGAL = Path(__file__).parents[1] / "legal"
@@ -45,6 +45,8 @@ class Controller(QObject):
         self._releases, self._update_text, self._busy, self._percent = [], "", "", 0
         self._thread: threading.Thread | None = None
         self._home: dict | None = None
+        self._tray: dict | None = None
+        self._day = date.today()
         self._scanned.connect(self._on_scanned)
         self._checked.connect(self._on_checked)
         self._downloaded.connect(self._on_downloaded)
@@ -86,7 +88,7 @@ class Controller(QObject):
 
     def _on_scanned(self, news: bool) -> None:
         self._first = False
-        if news:
+        if news or self._day != date.today():
             self._refresh()
             self._watch_budget()
 
@@ -117,7 +119,8 @@ class Controller(QObject):
 
     def _refresh(self) -> None:
         """The only way to say something changed. Screens read again during emit, so the old summary goes first."""
-        self._home = None
+        self._home = self._tray = None
+        self._day = date.today()
         self.changed.emit()
 
     def _get_home(self) -> dict:
@@ -126,6 +129,18 @@ class Controller(QObject):
         return self._home
 
     home = Property("QVariantMap", _get_home, notify=changed)
+
+    def _get_tray(self) -> dict:
+        if self._tray is None:
+            self._tray = self.views.tray(self.settings["budget"])
+        return self._tray
+
+    tray = Property("QVariantMap", _get_tray, notify=changed)
+
+    def newDay(self) -> None:
+        if self._day != date.today():
+            self._refresh()
+
     running = Property(bool, lambda self: self.store.running() is not None, notify=changed)
     budget = Property(float, lambda self: float(self.settings["budget"]), notify=changed)
     folder = Property(str, lambda self: str(app_home()), constant=True)
@@ -166,12 +181,11 @@ class Controller(QObject):
     def agents(self):
         used, result = {r["agent"]: self.views.row(r) for r in self.store.groups("agent")}, []
         for agent in AGENTS:
-            mine, found = used.get(agent.key), self._demo or bool(agent.folders())
+            mine = used.get(agent.key)
+            found = bool(mine) if self._demo else bool(agent.folders())
             on = agent.key not in self.settings["off"]
             if agent.key in self._problems:
                 text = "Its log could not be read this time. Saygac tries again on its own."
-            elif not found:
-                text = "Not found on this PC"
             elif not on:
                 text = "Turned off. What was logged before stays."
             elif agent.key == "antigravity":
@@ -180,7 +194,7 @@ class Controller(QObject):
                 text = f"{mine['sessions']} sessions, {mine['tokens'] or 0} tokens, last used {mine['when']}" if mine else "Found, nothing used yet"
             result.append({"key": agent.key, "name": agent.name, "text": text, "found": found, "on": on, "colour": COLOURS[agent.key],
                            "cost": mine["cost"] if mine and agent.key != "antigravity" else ""})
-        return result
+        return sorted(result, key=lambda a: not a["found"])
 
     @Slot(str, str, result="QVariantList")
     def legal(self, which: str, language: str):

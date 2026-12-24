@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 TABLE = json.loads((Path(__file__).parent / "prices.json").read_text(encoding="utf-8"))
@@ -20,13 +21,18 @@ class Prices:
     def __init__(self, own: dict[str, list[float]] | None = None):
         self.own = own or {}  # what the person typed in, by plain model name
 
-    def rates(self, model: str) -> list[float] | None:
+    def rates(self, model: str, ts: float | None = None) -> list[float] | None:
+        """The price at that moment, or today's."""
         name = plain(model)
+        later = TABLE["changes"].get(name)
+        if later and name not in self.own and (datetime.fromtimestamp(ts) if ts else datetime.now()) >= datetime.fromisoformat(later["from"]):
+            return later["rates"]
         return self.own.get(name) or TABLE["models"].get(name)
 
-    def cost(self, model: str, inp: int, read: int, w5: int, w1: int, out: int, searches: int = 0, fast: bool = False) -> float | None:
+    def cost(self, model: str, inp: int, read: int, w5: int, w1: int, out: int, searches: int = 0, fast: bool = False,
+             ts: float | None = None) -> float | None:
         """US dollars, or None when the price is not known. Never a guess."""
-        rates = self.rates(model)
+        rates = self.rates(model, ts)
         if rates is None:
             return None
         name, into, outof = plain(model), 1.0, 1.0

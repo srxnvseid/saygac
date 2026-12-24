@@ -4,19 +4,18 @@ from __future__ import annotations
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, qInstallMessageHandler
-from PySide6.QtGui import QAction, QIcon
+from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from ..files import app_home
 from . import native
 from .controller import Controller
-
-QML = Path(__file__).parent / "qml"
+from .native import QML
+from .tray import Tray
 
 
 def application() -> QApplication:
@@ -56,7 +55,7 @@ def run_app(demo: bool = False, hidden: bool = False) -> int:
         return 0
     controller = Controller(demo)
     tray_works = QSystemTrayIcon.isSystemTrayAvailable()
-    engine = load(controller, show=not (hidden and tray_works))
+    engine = load(controller, show=not (hidden and tray_works and controller.termsAccepted))
     window = engine.rootObjects()[0]
 
     def show() -> None:
@@ -67,24 +66,7 @@ def run_app(demo: bool = False, hidden: bool = False) -> int:
     one.asked.connect(show)
     if tray_works and not demo:
         app.setQuitOnLastWindowClosed(False)
-        tray = QSystemTrayIcon(app.windowIcon(), app)
-        menu = QMenu()
-        stop = QAction("Stop the running task", menu)
-        for item, action in ((QAction("Open Saygac", menu), show), (stop, controller.stopTask), (QAction("Quit", menu), app.quit)):
-            item.triggered.connect(action)
-            menu.addAction(item)
-        tray.setContextMenu(menu)
-        tray.activated.connect(lambda why: show() if why == QSystemTrayIcon.ActivationReason.Trigger else None)
-
-        def follow() -> None:
-            running = controller.store.running()
-            stop.setVisible(running is not None)
-            tray.setToolTip(f"Saygac: {running['name']}"[:120] if running else "Saygac")
-
-        controller.changed.connect(follow)
-        controller.notify.connect(lambda title, text: tray.showMessage(title, text, app.windowIcon()))
-        follow()
-        tray.show()
+        tray = Tray(app, engine, controller, window)  # noqa: F841  kept until the app ends
     code = app.exec()
     controller.close()
     del engine

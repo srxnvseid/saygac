@@ -1,7 +1,8 @@
 <p align="center"><img src="src/saygac/ui/qml/icons/app.svg" width="88" alt=""></p>
 <h1 align="center">Saygac</h1>
 <p align="center"><b>Узнайте, сколько стоит каждая задача у ваших ИИ-агентов для программирования.</b><br>
-Claude Code · Codex · OpenCode · Antigravity<br>
+Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
+Kilo Code · Qwen Code · Goose · Pi · Antigravity<br>
 <a href="README.md">English</a> · <a href="README.az.md">Azərbaycanca</a> · Русский</p>
 
 Saygac — небольшая программа для Windows. Она читает журналы, которые ваши агенты и так ведут, и показывает токены, стоимость и
@@ -27,10 +28,13 @@ Windows может показать сообщение «Windows protected your 
 - **Записи по ходу работы.** Новые ответы появляются через несколько секунд, с указанием агента и модели.
 - **Переименование, объединение, перенос.** Разложите сеансы по своим местам. Любое изменение можно отменить.
 - **Одни и те же цифры везде.** Каждый ответ относится ровно к одной задаче, поэтому задачи, сеансы, агенты и итоги всегда сходятся.
+- **Рядом с часами.** Наведите курсор на значок, чтобы увидеть расходы за сегодня. По щелчку откроются сегодняшние расходы по агентам, итог за месяц и текущая задача.
 - **Месячный бюджет** с уведомлением при 80% и 100%.
 - **Свои цены** для моделей, которые только вышли или обходятся вам дешевле. Неизвестная цена так и показана неизвестной, а не нулём.
 - **Экспорт в CSV** всех данных.
 - **Обновления** только с вашего согласия и возможность вернуться к прежней версии.
+
+<img src="docs/images/tray.png" width="300" alt="Рядом с часами: сегодня по агентам, месяц и текущая задача">
 
 ![Одна задача с двумя агентами: стоимость, виды токенов, модели и сеансы](docs/images/task.png)
 
@@ -40,10 +44,22 @@ Windows может показать сообщение «Windows protected your 
 |---|---|---|---|
 | Claude Code | Да | Да | `~/.claude/projects` |
 | Codex | Да | Да | `~/.codex/sessions` |
+| GitHub Copilot, командная строка и агент в VS Code | Да | Да, по его собственной стоимости | `~/.copilot/session-state` |
 | OpenCode | Да | Да; если он сам сообщает стоимость, берётся она | `~/.local/share/opencode` |
+| Gemini CLI | Да | Да | `~/.gemini/tmp` |
+| Cline | Да | Да; если он сам сообщает стоимость, берётся она | VS Code, `~/.cline/data` |
+| Roo Code | Да | Да; если он сам сообщает стоимость, берётся она | VS Code |
+| Kilo Code | Да | Да; если он сам сообщает стоимость, берётся она | VS Code, `~/.local/share/kilo` |
+| Qwen Code | Да | Да | `~/.qwen/projects` |
+| Goose 1.42 и новее | Да | Да; если он сам сообщает стоимость, берётся она | `%APPDATA%\Block\goose` |
+| Pi | Да | Да; если он сам сообщает стоимость, берётся она | `~/.pi/agent/sessions` |
 | Antigravity | Да | Нет, число токенов у него не документировано | `~/.gemini/antigravity` |
 
-Переменные `CLAUDE_CONFIG_DIR`, `CODEX_HOME` и `XDG_DATA_HOME` учитываются.
+Claude Code, Codex, GitHub Copilot, OpenCode и Antigravity проверены на настоящих журналах. Остальные сделаны по опубликованным
+форматам журналов и проверены на выдуманных файлах. Если число кажется неверным, откройте issue на GitHub.
+
+Переменные `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `GEMINI_CLI_HOME`, `GOOSE_PATH_ROOT`, `PI_CODING_AGENT_DIR` и
+`XDG_DATA_HOME` учитываются.
 
 ## О стоимости
 
@@ -74,5 +90,5 @@ python -m venv .venv
 
 ## Лицензия
 
-[MIT](LICENSE). Saygac не создан и не одобрен компаниями Anthropic, OpenAI, Google или проектом OpenCode.
+[MIT](LICENSE). Saygac не создан и не одобрен создателями этих агентов.
 [Чужие программы в составе Saygac](docs/THIRD-PARTY.md).

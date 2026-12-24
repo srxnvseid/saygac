@@ -26,10 +26,14 @@ def self_test(report: str) -> int:
 
         from saygac.ui import app as ui
         from saygac.ui.controller import LEGAL, Controller
+        from saygac.ui.tray import Tray
 
         app = ui.application()
-        engine = ui.load(Controller(True))
-        assert engine.rootObjects()
+        controller = Controller(True)
+        engine = ui.load(controller)
+        tray = Tray(app, engine, controller, engine.rootObjects()[0])
+        tray.open()
+        assert len(engine.rootObjects()) == 2
         assert all((LEGAL / f"{d}.{x}.md").stat().st_size > 2000 for d in ("terms", "privacy") for x in ("az", "en"))
         QTimer.singleShot(1500, app.quit)
         app.exec()

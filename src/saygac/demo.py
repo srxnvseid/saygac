@@ -10,9 +10,9 @@ WORK = [("Add dark mode to the shop", "C:/code/bookshop", "feature/dark-mode", (
         ("Checkout with saved cards", "C:/code/bookshop", "feature/saved-cards", ("claude", "opencode")), ("Weekly report as PDF", "C:/code/reports", "main", ("codex",)),
         ("Speed up the search page", "C:/code/bookshop", "main", ("claude",)), ("Import old customers", "C:/code/reports", "feature/import", ("codex", "claude")),
         ("Write the API guide", "C:/code/docs", "main", ("opencode",)), ("Upgrade to the new framework", "C:/code/bookshop", "upgrade", ("claude", "codex")),
-        ("Clean up unused styles", "C:/code/docs", "main", ("codex",)), ("Research map libraries", "C:/code/maps", "main", ("antigravity",)),
-        ("Offline map tiles", "C:/code/maps", "feature/offline", ("claude", "opencode")), ("Tests for the price rules", "C:/code/bookshop", "main", ("claude",))]
-MODELS = {"claude": ["claude-opus-5-6", "claude-sonnet-5-6"], "codex": ["gpt-6.2-sol"], "opencode": ["deepseek-v4.1-flash-free"], "antigravity": [""]}
+        ("Clean up unused styles", "C:/code/docs", "main", ("copilot",)), ("Research map libraries", "C:/code/maps", "main", ("antigravity",)),
+        ("Offline map tiles", "C:/code/maps", "feature/offline", ("claude", "gemini")), ("Tests for the price rules", "C:/code/bookshop", "main", ("claude",))]
+MODELS = {"claude": ["claude-opus-5-6", "claude-sonnet-5-6"], "codex": ["gpt-6.2-sol"], "copilot": ["gpt-6-luna"], "gemini": ["gemini-4-hydrogen"], "opencode": ["deepseek-v4.1-flash-free"], "antigravity": [""]}
 
 
 def fill(store: Store) -> None:

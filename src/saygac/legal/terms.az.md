@@ -1,6 +1,6 @@
 # İstifadə şərtləri
 
-Versiya 1 · 24 dekabr 2026
+Versiya 2 · 24 dekabr 2026
 
 **Qısaca:** Saygac pulsuz və açıq mənbəlidir. Hesab-faktura yox, təxmini məbləğ göstərir və heç bir zəmanət verilmir.
 
@@ -32,7 +32,7 @@ Yalnız xidmət təminatçınızın hesab-fakturası əsasdır. Müştəriyə he
 
 ## 5. Agentləri hazırlayan şirkətlərlə əlaqə yoxdur
 
-Saygac müstəqil layihədir. Onu Anthropic, OpenAI, Google, OpenCode və ya Microsoft hazırlamayıb, təsdiqləməyib və dəstəkləmir. Adlar onların özünə məxsusdur və yalnız Saygac-ın nə ilə işlədiyini bildirmək üçün çəkilir.
+Saygac müstəqil layihədir. Onu Anthropic, OpenAI, Google, GitHub, Microsoft və ya oxuduğu başqa agentləri hazırlayanlar hazırlamayıb, təsdiqləməyib və dəstəkləmir. Adlar onların özünə məxsusdur və yalnız Saygac-ın nə ilə işlədiyini bildirmək üçün çəkilir.
 
 ## 6. Zəmanət yoxdur
 

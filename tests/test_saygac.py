@@ -274,3 +274,131 @@ def test_download_is_verified(monkeypatch, tmp_path, same):
         with pytest.raises(updates.UpdateError):
             updates.download(wanted, lambda *a: None)
         assert not list((tmp_path / "updates").iterdir())
+
+
+# ---------------------------------------------------------------- more agents
+
+def numbers(store):
+    return [tuple(r) for r in store.db.execute("SELECT inp, read, w5, out FROM responses ORDER BY ts, uid")]
+
+
+def silent(store):
+    return "SECRET" not in "\n".join(store.db.iterdump())
+
+
+def test_prices_that_change_on_a_date():
+    early, late = 1797000000, 1799000000  # December 2026 and January 2027
+    assert Prices().cost("gemini-3.8-flash", 1_000_000, 0, 0, 0, 0, ts=early) == pytest.approx(0.75)
+    assert Prices().cost("gemini-3.8-flash", 1_000_000, 0, 0, 0, 0, ts=late) == pytest.approx(1.5)
+    assert Prices({"gemini-3.8-flash": [9, 0, 0, 0, 0]}).cost("gemini-3.8-flash", 1_000_000, 0, 0, 0, 0, ts=late) == 9
+
+
+def copilot_use(**more):
+    return {"inputTokens": 100, "cacheReadTokens": 60, "cacheWriteTokens": 30, "outputTokens": 7} | more
+
+
+def test_copilot(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("COPILOT_HOME", str(tmp_path))
+    root, at = tmp_path / "session-state", "2026-12-01T10:00:00Z"
+
+    def record(n, owner="new"):
+        return {"type": "session.usage_record", "id": f"r{n}", "timestamp": at, "data": {"usage": copilot_use(
+            model="gpt-6-luna", accounting={"sourceSessionId": owner, "sequence": n}, copilotUsage={"totalNanoAiu": 5e10})}}
+
+    def end(n, out, credits):
+        return {"type": "session.shutdown", "id": f"e{n}", "timestamp": at, "data": {"modelMetrics": {"gpt-6-luna": {"usage": copilot_use(outputTokens=out), "totalNanoAiu": credits}}}}
+
+    start = {"type": "session.start", "data": {"context": {"cwd": "C:/nowhere/app", "branch": "feature/z"}}}
+    lines(root / "new" / "events.jsonl", [start, {"type": "user.message", "data": {"content": "SECRET"}}, record(1), record(2), end(1, 14, 1e11)])
+    lines(root / "fork" / "events.jsonl", [start, record(1), record(2)])  # copied from the first session
+    lines(root / "old" / "events.jsonl", [start, end(1, 7, 1e11), end(2, 7, 1e11), end(3, 9, 3e11)])  # totals that go on growing
+    (root / "old" / "workspace.yaml").write_text("id: old\nname: Fix it\n", encoding="utf-8")
+    readers.Copilot().read(store)
+    by = {r["session"]: (r["n"], r["out"], r["cost"]) for r in store.groups("session")}
+    assert sum(v[0] for v in by.values()) == 4  # two records, and two totals that had grown
+    assert by["old"][1:] == (9, pytest.approx(3))
+    assert sum(v[2] for v in by.values()) == pytest.approx(1 + 3)
+    assert set(tasks(store)) == {"branch|C:/nowhere/app|feature/z"} and store.names()["session|copilot|old"] == "Fix it" and silent(store)
+
+
+def test_gemini(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_CLI_HOME", str(tmp_path))
+    place = tmp_path / ".gemini" / "tmp" / "app"
+    answer = {"id": "m1", "type": "gemini", "timestamp": "2026-12-01T10:00:00Z", "model": "gemini-4-carbon", "content": "SECRET",
+              "tokens": {"input": 100, "cached": 40, "output": 5, "thoughts": 3, "tool": 0, "total": 108}}
+    lines(place / "chats" / "session-1.jsonl", [{"sessionId": "g1", "startTime": "2026-12-01T10:00:00Z"}, {"id": "u", "type": "user", "content": "SECRET"}, answer, answer,
+                                                {"$set": {"summary": "Login"}}])
+    (place / ".project_root").write_text("C:/nowhere/app", encoding="utf-8")
+    (place / "chats" / "session-0.json").write_text(json.dumps({"sessionId": "g0", "messages": [answer]}), encoding="utf-8")
+    readers.Gemini().read(store)
+    assert numbers(store) == [(60, 40, 0, 8)] * 2 and store.names()["session|gemini|g1"] == "Login" and silent(store)
+    assert store.groups("")[0]["projects"] == "C:/nowhere/app"
+
+
+@pytest.mark.parametrize("thought_inside", [True, False])
+def test_qwen(store, tmp_path, monkeypatch, thought_inside):
+    monkeypatch.setattr(readers, "HOME", tmp_path)
+    use = {"promptTokenCount": 100, "cachedContentTokenCount": 40, "candidatesTokenCount": 10, "thoughtsTokenCount": 4, "totalTokenCount": 110 if thought_inside else 114}
+    row = {"type": "assistant", "uuid": "a", "sessionId": "q", "timestamp": "2026-12-01T10:00:00Z", "cwd": "C:/nowhere/app", "gitBranch": "feature/q", "model": "qwen3", "usageMetadata": use}
+    lines(tmp_path / ".qwen" / "projects" / "p" / "chats" / "q.jsonl", [row, row])
+    readers.Qwen().read(store)
+    assert numbers(store) == [(60, 40, 0, 10 if thought_inside else 14)] and list(tasks(store)) == ["branch|C:/nowhere/app|feature/q"]
+
+
+@pytest.mark.parametrize("agent", [readers.Cline(), readers.Roo(), readers.Kilo()])
+def test_cline_and_its_copies(store, tmp_path, monkeypatch, agent):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setattr(readers, "HOME", tmp_path)
+    place = tmp_path / "Code" / "User" / "globalStorage" / agent.extension / "tasks" / "t1"
+    place.mkdir(parents=True)
+
+    def ask(ts, **use):
+        return {"ts": ts, "type": "say", "say": "api_req_started", "text": json.dumps({"request": "SECRET"} | use)}
+
+    rows = [ask(1796119200000, tokensIn=10, tokensOut=5, cacheReads=100, cacheWrites=20, cost=0.5), ask(1796119300000, tokensIn=130, tokensOut=5, cacheReads=100, apiProtocol="openai"), ask(1796119400000)]
+    (place / "ui_messages.json").write_text(json.dumps(rows), encoding="utf-8")
+    text = "SECRET <model>claude-opus-5-6</model>\n# Current Workspace Directory (C:\\nowhere\\app) Files"
+    (place / "api_conversation_history.json").write_text(json.dumps([{"role": "user", "content": [{"type": "text", "text": text}]}]), encoding="utf-8")
+    agent.read(store)
+    row = store.groups("")[0]
+    assert numbers(store) == [(10, 100, 20, 5), (30, 100, 0, 5)] and silent(store)
+    assert (row["agents"], row["projects"], row["models"]) == (agent.key, "C:/nowhere/app", "claude-opus-5-6")
+    assert row["cost"] == pytest.approx(0.5 + (30 * 4 + 100 * 0.2 + 5 * 20) / 1e6)
+
+
+def test_pi_forks_count_once(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path))
+    said = {"type": "message", "id": "e1", "timestamp": "2026-12-01T10:00:00Z",
+            "message": {"role": "assistant", "model": "claude-opus-5-6", "usage": {"input": 1, "output": 2, "cacheRead": 3, "cacheWrite": 4, "cost": {"total": 0.2}}}}
+    for name in ("one", "two"):
+        lines(tmp_path / "sessions" / "p" / f"{name}.jsonl", [{"type": "session", "id": name, "cwd": "C:/nowhere/app"}, said])
+    readers.Pi().read(store)
+    assert numbers(store) == [(1, 3, 4, 2)] and store.groups("")[0]["cost"] == 0.2
+
+
+def test_goose(store, tmp_path, monkeypatch):
+    monkeypatch.setenv("GOOSE_PATH_ROOT", str(tmp_path))
+    (tmp_path / "data" / "sessions").mkdir(parents=True)
+    db = sqlite3.connect(tmp_path / "data" / "sessions" / "sessions.db")
+    db.execute("CREATE TABLE sessions (id, name, working_dir)")
+    db.execute("CREATE TABLE usage_ledger (id, session_id, created_timestamp, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost)")
+    db.execute("INSERT INTO sessions VALUES ('g', 'Docs', 'C:/nowhere/docs')")
+    db.execute("INSERT INTO usage_ledger VALUES (1, 'g', 1796119200, 'claude-opus-5-6', 100, 5, 60, 10, NULL)")
+    db.commit()
+    db.close()
+    readers.Goose().read(store)
+    assert numbers(store) == [(30, 60, 10, 5)] and store.groups("")[0]["first"] == 1796119200 and store.names()["session|goose|g"] == "Docs"
+
+
+def test_every_agent_has_its_own_colour():
+    from saygac.views import COLOURS
+    assert set(COLOURS) == set(readers.NAMES) and len(set(COLOURS.values())) == len(COLOURS)
+
+
+def test_tray_agrees_with_home(store):
+    demo.fill(store)
+    views = Views(store)
+    small, big = views.tray(50), views.home("today", 50)
+    assert (small["cost"], small["tokens"], small["spent"], small["running"]) == (big["cost"], big["tokens"], big["spent"], big["running"])
+    assert sum(a["usd"] for a in small["agents"]) == pytest.approx(sum(a["usd"] for a in big["agents"]))

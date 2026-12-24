@@ -18,6 +18,7 @@ ApplicationWindow {
     minimumHeight: 560
     title: app.demo ? qsTr("Saygac (demo with made-up data)") : "Saygac"
     color: Theme.base
+    function startTask() { if (!showLegal && !app.running) start.open() }
     onPageChanged: { task = ""; message.open = false }
 
     Connections {

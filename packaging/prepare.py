@@ -1,7 +1,9 @@
 """Collects what the build needs in build/: the icon and the version details."""
 from __future__ import annotations
 
+import os
 import shutil
+import stat
 import struct
 from pathlib import Path
 
@@ -47,6 +49,7 @@ def version() -> None:
 if __name__ == "__main__":
     BUILD.mkdir(exist_ok=True)
     if (ROOT / "dist" / "Saygac").exists():
-        shutil.rmtree(ROOT / "dist" / "Saygac")
+        # Windows sometimes marks an old folder read-only, and then it cannot be deleted
+        shutil.rmtree(ROOT / "dist" / "Saygac", onexc=lambda delete, path, _: (os.chmod(path, stat.S_IWRITE), delete(path)))
     icon()
     version()

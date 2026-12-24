@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 1 · 24 December 2026
+Version 2 · 24 December 2026
 
 **In short:** Saygac collects nothing about you. It reads the logs your AI coding agents already keep on this PC, adds up the tokens, and writes the result to a file on the same PC. Nothing is sent to the author or to anyone else.
 
@@ -12,7 +12,11 @@ Saygac is made by Said Sarukhanov (srxnvseid on GitHub). There is no account, no
 
 - **Claude Code:** the session files in the .claude folder
 - **Codex:** the session files in the .codex folder
-- **OpenCode:** its database
+- **GitHub Copilot:** the session files in the .copilot folder
+- **OpenCode and Kilo Code:** their databases
+- **Gemini CLI, Qwen Code and Pi:** the session files in the .gemini, .qwen and .pi folders
+- **Cline, Roo Code and Kilo Code:** their task files in the folder of VS Code and similar editors, and in the .cline folder
+- **Goose:** its database
 - **Antigravity:** its list of conversations
 
 These files belong to the agents and also contain your prompts, the answers and parts of your code. Saygac goes through them to find the numbers. It never changes them. You can turn off each agent on the Agents page. Nothing is read before you accept this policy.
