@@ -10,8 +10,9 @@ ListPage {
     signal startTask()
     title: qsTr("Tasks")
     empty: search.text ? qsTr("No task matches your search in this period.") : qsTr("No tasks in this period.")
-    function refresh() { if (visible) rows = app.tasks(search.text, sort.currentValue ?? "recent") }
-    onVisibleChanged: refresh()
+    property int seen: -1
+    function refresh() { if (visible) { seen = app.turn; rows = app.tasks(search.text, sort.currentValue ?? "recent") } }
+    onVisibleChanged: if (seen !== app.turn) refresh()  // nothing new, nothing to build again
     Component.onCompleted: refresh()
     Connections { target: root.app; function onChanged() { root.refresh() } }
 

@@ -81,6 +81,7 @@ class Store:
         self.prices = prices
         self.sums: dict[tuple, list[sqlite3.Row]] = {}  # answers of ask(), good until the log changes
         self._seen = None
+        self.led = False  # True: another connection reads the logs and adds up, and take() brings its answers
         self.load_rules()
 
     # ------------------------------------------------------------ writing
@@ -201,8 +202,8 @@ class Store:
     # ------------------------------------------------------------ reading
 
     def version(self) -> tuple[int, int]:
-        """Differs after every write, by this connection or by another one."""
-        return self.db.total_changes, self.db.execute("PRAGMA data_version").fetchone()[0]
+        """Differs after every write, by this connection or by another one. When led, the other one's writes wait for take()."""
+        return self.db.total_changes, 0 if self.led else self.db.execute("PRAGMA data_version").fetchone()[0]
 
     def ask(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
         """Adding up a long log takes a while and several screens need the same sums, so an answer is kept until the log changes."""

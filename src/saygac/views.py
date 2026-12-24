@@ -161,15 +161,15 @@ class Views:
         """Cost over time, by agent: hours for today, days up to two months, else weeks."""
         start, now = since(span), datetime.now()
         if not start:
-            first = self.store.db.execute("SELECT min(ts) FROM responses WHERE model != ''").fetchone()[0] or time.time()
+            first = self.store.ask("SELECT min(ts) FROM responses WHERE model != ''")[0][0] or time.time()
             start = datetime.fromtimestamp(first).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         begin = datetime.fromtimestamp(start)
         days = (now.date() - begin.date()).days + 1
         step = timedelta(hours=1) if span == "today" else timedelta(days=1 if days <= 62 else 7)
         count = 24 if span == "today" else -(-days // step.days)
         sums: list[dict[str, float]] = [{} for _ in range(count)]
-        for r in self.store.db.execute("SELECT ts, agent, cost FROM responses WHERE ts >= ? AND cost > 0", (start,)):
-            moment = datetime.fromtimestamp(r["ts"])
+        for r in self.store.ask("SELECT strftime('%Y-%m-%d %H', ts, 'unixepoch', 'localtime') AS hour, agent, sum(cost) AS cost FROM responses WHERE ts >= ? AND cost > 0 GROUP BY hour, agent", (start,)):
+            moment = datetime.strptime(r["hour"], "%Y-%m-%d %H")
             at = moment.hour if span == "today" else (moment.date() - begin.date()).days // step.days
             if 0 <= at < count:
                 sums[at][r["agent"]] = sums[at].get(r["agent"], 0) + r["cost"]
@@ -191,7 +191,7 @@ class Views:
 
     def spent(self, budget: float) -> dict[str, Any]:
         month = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
-        value = self.store.db.execute("SELECT coalesce(sum(cost), 0) FROM responses WHERE ts >= ?", (month,)).fetchone()[0]
+        value = self.store.ask("SELECT coalesce(sum(cost), 0) FROM responses WHERE ts >= ?", (month,))[0][0]
         return {"spent": money(value), "spentUsd": value, "budget": budget, "budgetText": money(budget)}
 
     def tray(self, budget: float) -> dict[str, Any]:

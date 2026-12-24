@@ -42,6 +42,7 @@ class Controller(QObject):
         self.store = Store(":memory:" if demo_mode else app_home() / "usage.db", Prices(self.settings["prices"]))
         self.views = Views(self.store)
         self._span, self._first, self._problems = "month", not demo_mode, {}
+        self._summed = self._span  # the period the sums at hand are about, a moment behind the chosen one
         self._stop, self._wake, self._redo = threading.Event(), threading.Event(), False
         self._releases, self._update_text, self._busy, self._percent = [], "", "", 0
         self._thread: threading.Thread | None = None
@@ -68,6 +69,7 @@ class Controller(QObject):
 
     def _begin(self) -> None:
         if self.termsAccepted and not self._thread:  # nothing is read before the terms are accepted
+            self.store.led = True  # a write by the reader must not make the window add up the log itself
             self._thread = threading.Thread(target=self._watch, daemon=True, name="reader")
             self._thread.start()
 
@@ -87,6 +89,7 @@ class Controller(QObject):
                 self._scanned.emit(news, turn, self._add_up(store) if news else {})
             except Exception:
                 log.exception("reading failed")
+                self._cold = True  # what was read before it failed still has to reach the screens
             self._wake.wait(EVERY)
             self._wake.clear()
         store.db.close()
@@ -118,7 +121,12 @@ class Controller(QObject):
 
     def _on_scanned(self, news: bool, turn: int, sums: dict) -> None:
         self._first = False
-        if sums and turn == self._turn:  # else something was changed here in the meantime
+        if sums and turn != self._turn:  # something was changed here in the meantime, so these sums are old
+            self._cold = True
+            self._wake.set()
+            return
+        if sums:
+            self._summed = self._span
             self.store.take(sums)
         if news or self._day != date.today():
             self._refresh()
@@ -148,6 +156,7 @@ class Controller(QObject):
     columns = Property("QVariantList", lambda self: COLUMNS, constant=True)
     termsAccepted = Property(bool, lambda self: self._demo or self.settings["accepted"] >= TERMS, notify=changed)
     loading = Property(bool, lambda self: self._first, notify=changed)
+    turn = Property(int, lambda self: self._turn, notify=changed)  # a page that has read this turn is up to date
 
     def _refresh(self) -> None:
         """The only way to say something changed. Screens read again during emit, so the old summary goes first."""
@@ -159,7 +168,7 @@ class Controller(QObject):
 
     def _get_home(self) -> dict:
         if self._home is None:  # several places read it, and it is worked out once per change
-            self._home = self.views.home(self._span, self.settings["budget"])
+            self._home = self.views.home(self._summed, self.settings["budget"])
         return self._home
 
     home = Property("QVariantMap", _get_home, notify=changed)
@@ -187,13 +196,14 @@ class Controller(QObject):
                 self._cold = True
                 self._wake.set()
             else:
+                self._summed = span
                 self._refresh()
 
     span = Property(str, lambda self: self._span, _set_span, notify=changed)
 
     @Slot(str, str, result="QVariantList")
     def tasks(self, text: str, sort: str):
-        return self.views.tasks(self._span, text, sort)
+        return self.views.tasks(self._summed, text, sort)
 
     @Slot(str, result="QVariantList")
     def allTasks(self, text: str):
@@ -201,7 +211,7 @@ class Controller(QObject):
 
     @Slot(str, result="QVariantList")
     def sessions(self, text: str):
-        return self.views.sessions(self._span, text)
+        return self.views.sessions(self._summed, text)
 
     @Slot(str, result="QVariantMap")
     def task(self, key: str):

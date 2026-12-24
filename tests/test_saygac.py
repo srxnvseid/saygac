@@ -9,7 +9,7 @@ import pytest
 from saygac import demo, readers, updates
 from saygac.prices import TABLE, Prices
 from saygac.store import Response, Store, project_of
-from saygac.views import Views
+from saygac.views import Views, since
 
 
 @pytest.fixture
@@ -605,3 +605,36 @@ def test_kept_sums_never_outlive_a_change(tmp_path):
     ready = reader.groups("")
     here.take(dict(reader.sums))
     assert here.groups("") is ready
+
+
+def test_a_led_window_waits_for_the_reader(tmp_path):
+    here, reader = Store(tmp_path / "usage.db", Prices({})), Store(tmp_path / "usage.db", Prices({}))
+    here.led = True
+    add(reader, "a", out=1)
+    reader.commit()
+    assert here.groups("")[0]["n"] == 1
+    add(reader, "b", out=1)
+    reader.commit()
+    assert here.groups("")[0]["n"] == 1  # not added up again here
+    reader.groups("")
+    here.take(dict(reader.sums))
+    assert here.groups("")[0]["n"] == 2
+    add(here, "c", out=1)  # its own change shows at once
+    here.commit()
+    assert here.groups("")[0]["n"] == 3
+
+
+def test_bars_add_up_to_the_total(store):
+    now = time.time()
+    for i in range(40):
+        add(store, str(i), ts=now - i * 40_000)
+    views = Views(store)
+    for span in ("today", "week", "month", "all"):
+        total, bars = store.groups("", since(span))[0]["cost"], views.bars(span)
+        by_day = store.db.execute("SELECT ts, cost FROM responses WHERE ts >= ?", (since(span),)).fetchall()
+        assert sum(r["cost"] for r in by_day) == pytest.approx(total)
+        top = max(sum(p["share"] for p in b["parts"]) for b in bars)
+        assert top == pytest.approx(1)
+        if span == "week":
+            costs = [sum(r["cost"] for r in by_day if time.localtime(r["ts"])[:3] == time.localtime(since(span) + n * 86400 + 43200)[:3]) for n in range(7)]
+            assert [sum(p["share"] for p in b["parts"]) for b in bars] == pytest.approx([c / max(costs) for c in costs])

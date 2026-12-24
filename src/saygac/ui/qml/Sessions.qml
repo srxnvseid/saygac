@@ -9,8 +9,9 @@ ListPage {
     signal openTask(string key)
     title: qsTr("Sessions")
     empty: search.text ? qsTr("No session matches your search in this period.") : qsTr("No sessions in this period.")
-    function refresh() { if (visible) rows = app.sessions(search.text) }
-    onVisibleChanged: refresh()
+    property int seen: -1
+    function refresh() { if (visible) { seen = app.turn; rows = app.sessions(search.text) } }
+    onVisibleChanged: if (seen !== app.turn) refresh()  // nothing new, nothing to build again
     Component.onCompleted: refresh()
     Connections { target: root.app; function onChanged() { root.refresh() } }
 

@@ -9,10 +9,12 @@ Page {
     property var agents: []
     property var models: []
     property var payments: []
+    property int seen: -1
     readonly property var labels: ({ input: qsTr("Input"), cache_read: qsTr("Cache read"), cache_write_5m: qsTr("Cache write, short"), cache_write_1h: qsTr("Cache write, long"), output: qsTr("Output") })
     title: qsTr("Agents")
     function refresh() {
         if (!visible) return
+        seen = app.turn
         agents = app.agents()
         const pay = app.payments()
         if (JSON.stringify(pay) !== JSON.stringify(payments)) payments = pay
@@ -20,7 +22,7 @@ Page {
         // keep the price forms open while the numbers above them grow
         if (JSON.stringify(next.map(m => [m.name, m.rates])) !== JSON.stringify(models.map(m => [m.name, m.rates]))) models = next
     }
-    onVisibleChanged: refresh()
+    onVisibleChanged: if (seen !== app.turn) refresh()  // nothing new, nothing to build again
     Component.onCompleted: refresh()
     Connections { target: root.app; function onChanged() { root.refresh() } }
 
@@ -88,32 +90,41 @@ Page {
             id: price
             required property var modelData
             readonly property bool known: modelData.rates.length > 0
+            property bool used: false  // the form is made when it is first opened: one for every model would hold up the page
+            onOpenChanged: if (open) used = true
             icon: !known && modelData.cost === "No price" ? "warn" : "money"
             title: modelData.name
             detail: known ? qsTr("Input $%1, output $%2").arg(modelData.rates[0]).arg(modelData.rates[4]) + (modelData.own ? qsTr("  ·  your price") : "")
                 : modelData.cost === "No price" ? qsTr("The price is not known. Add it to see what it cost.") : qsTr("The cost comes from the agent itself.")
-            GridLayout {
-                columns: root.width > 900 ? 5 : 3
-                columnSpacing: 10
-                rowSpacing: 10
+            Loader {
+                active: price.used
                 Layout.fillWidth: true
-                Repeater {
-                    id: fields
-                    model: root.app.columns
-                    ColumnLayout {
-                        required property string modelData
-                        required property int index
-                        property alias value: field.text
-                        spacing: 4
-                        Caption { text: root.labels[modelData]; wrapMode: Text.NoWrap }
-                        TextField { id: field; text: price.known ? price.modelData.rates[index] : ""; Layout.fillWidth: true; Accessible.name: root.labels[modelData] }
+                sourceComponent: ColumnLayout {
+                    spacing: 14
+                    GridLayout {
+                        columns: root.width > 900 ? 5 : 3
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        Layout.fillWidth: true
+                        Repeater {
+                            id: fields
+                            model: root.app.columns
+                            ColumnLayout {
+                                required property string modelData
+                                required property int index
+                                property alias value: field.text
+                                spacing: 4
+                                Caption { text: root.labels[modelData]; wrapMode: Text.NoWrap }
+                                TextField { id: field; text: price.known ? price.modelData.rates[index] : ""; Layout.fillWidth: true; Accessible.name: root.labels[modelData] }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Button { text: qsTr("Save price"); onClicked: root.app.setPrice(price.modelData.name, root.app.columns.map((c, i) => fields.itemAt(i).value)) }
+                        Button { visible: price.modelData.own; text: qsTr("Use the built-in price"); onClicked: root.app.setPrice(price.modelData.name, []) }
                     }
                 }
-            }
-            RowLayout {
-                spacing: 8
-                Button { text: qsTr("Save price"); onClicked: root.app.setPrice(price.modelData.name, root.app.columns.map((c, i) => fields.itemAt(i).value)) }
-                Button { visible: price.modelData.own; text: qsTr("Use the built-in price"); onClicked: root.app.setPrice(price.modelData.name, []) }
             }
         }
     }
