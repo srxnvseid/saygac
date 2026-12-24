@@ -14,6 +14,7 @@ Saygac reads the logs of AI coding agents on this PC and shows tokens and cost p
 - A new agent: one class in `readers.py` and a colour in `views.py`.
 - Every response has exactly one task (`Store.task_for`). Every screen adds up the same rows, and a test checks it.
 - After a change call `Controller._refresh()`, never `changed.emit()`: Qt updates the screens before other listeners.
+- The window never waits for the log: slow sums go through `Store.ask` and are worked out ahead in `Controller._add_up`. Lists that change while an agent works use `Rows`, not `Repeater`.
 - Handlers written inside `Card` land in its right end. Put them next to it, as in `Expander`.
 
 ## Screens

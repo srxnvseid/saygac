@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
+## Unreleased
+
+- Changing screens no longer freezes the window on a long log. The sums are worked out in the background and kept until the log changes
+- Rows stay in place while an agent works, so clicks, tooltips and the keyboard focus are no longer lost every few seconds
+- "Working now" goes away when a session has gone quiet
+- A half-finished rename is closed when another task is opened
+
 ## 0.3.0 (2026-12-24)
 
 - Antigravity: tokens, models, cost and branches, also for its IDE. What a helper agent did counts for the conversation that called it

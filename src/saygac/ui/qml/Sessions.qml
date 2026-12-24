@@ -18,7 +18,8 @@ ListPage {
     Span { app: root.app }
 
     delegate: Line {
-        required property var modelData
+        required property int index
+        readonly property var modelData: root.at(index)
         width: ListView.view.width - 12
         item: modelData
         live: modelData.live

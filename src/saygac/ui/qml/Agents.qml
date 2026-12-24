@@ -24,10 +24,12 @@ Page {
     Component.onCompleted: refresh()
     Connections { target: root.app; function onChanged() { root.refresh() } }
 
-    Repeater {
-        model: root.agents.filter(a => a.found)
+    Rows {
+        id: found
+        rows: root.agents.filter(a => a.found)
         Card {
-            required property var modelData
+            required property int index
+            readonly property var modelData: found.at(index)
             title: modelData.name
             detail: modelData.text
             icon: "agents"

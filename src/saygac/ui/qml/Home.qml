@@ -65,10 +65,12 @@ Page {
                   spacing: 32
                   Layout.fillWidth: false
                   Layout.alignment: Qt.AlignBottom | (big.width > 720 ? Qt.AlignRight : Qt.AlignLeft)
-                  Repeater {
-                    model: [{ a: root.h.tokens, b: qsTr("tokens") }, { a: root.h.cached || "0%", b: qsTr("of input from cache") }, { a: root.h.sessions, b: qsTr("sessions") }, { a: root.h.active, b: qsTr("active, estimated") }]
+                  Rows {
+                    id: sums
+                    rows: [{ a: root.h.tokens, b: qsTr("tokens") }, { a: root.h.cached || "0%", b: qsTr("of input from cache") }, { a: root.h.sessions, b: qsTr("sessions") }, { a: root.h.active, b: qsTr("active, estimated") }]
                     ColumnLayout {
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: sums.at(index)
                         Layout.fillWidth: false
                         Layout.alignment: Qt.AlignBottom
                         spacing: 0
@@ -82,10 +84,12 @@ Page {
             Flow {
                 Layout.fillWidth: true
                 spacing: 20
-                Repeater {
-                    model: root.h.agents
+                Rows {
+                    id: used
+                    rows: root.h.agents
                     Row {
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: used.at(index)
                         spacing: 7
                         Dots { colours: modelData.colours; anchors.verticalCenter: parent.verticalCenter }
                         Caption { text: modelData.name + "  " + modelData.cost; wrapMode: Text.NoWrap }
@@ -120,10 +124,12 @@ Page {
     }
 
     Group { visible: root.h.live.length > 0; text: qsTr("Working now") }
-    Repeater {
-        model: root.h.live
+    Rows {
+        id: liveRows
+        rows: root.h.live
         Line {
-            required property var modelData
+            required property int index
+            readonly property var modelData: liveRows.at(index)
             item: modelData
             live: true
             detail: modelData.agents + "  ·  " + modelData.projects + "  ·  " + modelData.models
@@ -133,10 +139,12 @@ Page {
     }
 
     Group { visible: root.h.top.length > 0; text: qsTr("Most expensive tasks") }
-    Repeater {
-        model: root.h.top
+    Rows {
+        id: topRows
+        rows: root.h.top
         Line {
-            required property var modelData
+            required property int index
+            readonly property var modelData: topRows.at(index)
             item: modelData
             detail: [modelData.agents, modelData.projects, modelData.share ? qsTr("paid about %1").arg(modelData.share) : "", modelData.when].filter(x => x).join("  ·  ")
             Layout.fillWidth: true

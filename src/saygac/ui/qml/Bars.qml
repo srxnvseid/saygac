@@ -12,11 +12,13 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 130
         spacing: root.bars.length > 40 ? 2 : 4
-        Repeater {
-            model: root.bars
+        Rows {
+            id: columns
+            rows: root.bars
             Item {
                 id: bar
-                required property var modelData
+                required property int index
+                readonly property var modelData: columns.at(index)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Accessible.role: Accessible.StaticText

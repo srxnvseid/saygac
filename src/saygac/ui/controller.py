@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from ..files import app_home, read_settings, save_settings
 from ..prices import COLUMNS, Prices, plain
 from ..readers import AGENTS, read_all
 from ..store import Store
-from ..views import COLOURS, Views, money, new_plan
+from ..views import COLOURS, LIVE, Views, money, new_plan
 
 TERMS = 3  # raise it when the terms or the privacy policy change, and they are shown again
 EVERY = 5  # seconds between two looks at the agents' logs
@@ -29,7 +30,7 @@ class Controller(QObject):
     updatesChanged = Signal()
     said = Signal(str, str)
     notify = Signal(str, str)
-    _scanned = Signal(bool)
+    _scanned = Signal(bool, int, object)
     _checked = Signal(object, str)
     _downloaded = Signal(object, str, str)
     _progress = Signal(int)
@@ -44,6 +45,7 @@ class Controller(QObject):
         self._stop, self._wake, self._redo = threading.Event(), threading.Event(), False
         self._releases, self._update_text, self._busy, self._percent = [], "", "", 0
         self._thread: threading.Thread | None = None
+        self._shown, self._cold, self._turn, self._open = True, False, 0, ""
         self._home: dict | None = None
         self._tray: dict | None = None
         self._day = date.today()
@@ -73,23 +75,51 @@ class Controller(QObject):
         store = Store(app_home() / "usage.db", self.store.prices)
         while not self._stop.is_set():
             try:
+                turn, cold, self._cold = self._turn, self._cold, False
                 store.prices, before = self.store.prices, store.db.total_changes
                 store.load_rules()
                 problems = read_all(store, self.settings["off"])
                 if self._redo:  # a task was changed while the logs were being read
                     self._redo = False
                     store.assign()
-                news = store.db.total_changes != before or problems != self._problems or self._first
+                news = store.db.total_changes != before or problems != self._problems or self._first or cold or self._rested()
                 self._problems = problems
-                self._scanned.emit(news)
+                self._scanned.emit(news, turn, self._add_up(store) if news else {})
             except Exception:
                 log.exception("reading failed")
             self._wake.wait(EVERY)
             self._wake.clear()
         store.db.close()
 
-    def _on_scanned(self, news: bool) -> None:
+    def _add_up(self, store: Store) -> dict:
+        """The slow sums of every screen, worked out here so that the window never waits for them."""
+        views, budget = Views(store), self.settings["budget"]
+        views.plans, views.extras = self.views.plans, self.views.extras
+        views.home(self._span, budget)
+        views.tray(budget)
+        if self._shown:
+            views.sessions(self._span)
+            store.groups("agent")
+            views.models()
+            if key := self._open:
+                views.task(key)
+        return dict(store.sums)
+
+    def _rested(self) -> bool:
+        """A session shown as working now has gone quiet, which writes nothing to the log."""
+        return any(time.time() - s["last"] >= LIVE for s in (self._home or {}).get("live", []))
+
+    def setShown(self, shown: bool) -> None:
+        """While the window is hidden only the sums for the icon and the budget are worked out."""
+        if shown and not self._shown:
+            self._cold = True
+            self._wake.set()
+        self._shown = shown
+
+    def _on_scanned(self, news: bool, turn: int, sums: dict) -> None:
         self._first = False
+        if sums and turn == self._turn:  # else something was changed here in the meantime
+            self.store.take(sums)
         if news or self._day != date.today():
             self._refresh()
             self._watch_budget()
@@ -122,6 +152,8 @@ class Controller(QObject):
     def _refresh(self) -> None:
         """The only way to say something changed. Screens read again during emit, so the old summary goes first."""
         self._home = self._tray = None
+        self._turn += 1
+        self._open = ""  # an open task asks again
         self._day = date.today()
         self.changed.emit()
 
@@ -150,7 +182,12 @@ class Controller(QObject):
     def _set_span(self, span: str) -> None:
         if span != self._span:
             self._span = span
-            self._refresh()
+            if self._thread and not self._first:  # the reader adds it up and then says it changed
+                self._turn += 1
+                self._cold = True
+                self._wake.set()
+            else:
+                self._refresh()
 
     span = Property(str, lambda self: self._span, _set_span, notify=changed)
 
@@ -168,6 +205,7 @@ class Controller(QObject):
 
     @Slot(str, result="QVariantMap")
     def task(self, key: str):
+        self._open = key
         return self.views.task(key)
 
     @Slot(result="QVariantList")

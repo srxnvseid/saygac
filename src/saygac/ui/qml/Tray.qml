@@ -31,10 +31,12 @@ Window {
             Caption { text: qsTr("%1 tokens").arg(root.now.tokens); wrapMode: Text.NoWrap }
         }
         Title { text: root.now.cost; font.pixelSize: 34; wrapMode: Text.NoWrap; Layout.topMargin: -10 }
-        Repeater {
-            model: root.now.agents
+        Rows {
+            id: used
+            rows: root.now.agents
             RowLayout {
-                required property var modelData
+                required property int index
+                readonly property var modelData: used.at(index)
                 spacing: 8
                 Dots { colours: modelData.colours }
                 Body { text: modelData.name; wrapMode: Text.NoWrap; elide: Text.ElideRight; Layout.fillWidth: true }

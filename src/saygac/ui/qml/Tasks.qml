@@ -28,7 +28,8 @@ ListPage {
     Button { text: qsTr("Start a task"); highlighted: true; enabled: !root.app.running; onClicked: root.startTask() }
 
     delegate: Line {
-        required property var modelData
+        required property int index
+        readonly property var modelData: root.at(index)
         width: ListView.view.width - 12
         item: modelData
         detail: [modelData.agents, modelData.projects, modelData.share ? qsTr("paid about %1").arg(modelData.share) : "", modelData.sessions > 1 ? qsTr("%1 sessions").arg(modelData.sessions) : "", modelData.when].filter(x => x).join("  ·  ")

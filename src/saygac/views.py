@@ -11,6 +11,7 @@ from .store import Store
 COLOURS = {"claude": "#e08a68", "codex": "#4cc2a0", "copilot": "#e87bb8", "opencode": "#9d97ff", "gemini": "#4f8ff7", "cline": "#e5c558", "roo": "#c98f5a",
            "kilo": "#d8e06a", "qwen": "#b57bf0", "goose": "#a9b3bd", "pi": "#f2777a", "antigravity": "#7cc7f2",
            "grok": "#f0f0f0", "deepseek": "#5a62e8", "kimi": "#63d471", "cursor": "#8a7f72"}
+LIVE = 120  # seconds after its last response a session still counts as working
 RANGES = {"today": 0, "week": 6, "month": 29}
 
 
@@ -85,8 +86,8 @@ class Views:
         paying = sorted(set(self.plans) | {a for m in self.extras.values() for a in m})
         if not paying:
             return {}
-        rows = self.store.db.execute(f"""SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, agent, task, sum(cost) AS cost, sum(CASE WHEN ts >= ? THEN cost END) AS part
-            FROM responses WHERE cost > 0 AND agent IN ({','.join('?' * len(paying))}) GROUP BY month, agent, task""", (start, *paying)).fetchall()
+        rows = self.store.ask(f"""SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') AS month, agent, task, sum(cost) AS cost, sum(CASE WHEN ts >= ? THEN cost END) AS part
+            FROM responses WHERE cost > 0 AND agent IN ({','.join('?' * len(paying))}) GROUP BY month, agent, task""", (start, *paying))
         whole: dict[tuple, float] = {}
         for r in rows:
             whole[r["month"], r["agent"]] = whole.get((r["month"], r["agent"]), 0) + r["cost"]
@@ -137,7 +138,7 @@ class Views:
             own = f"session|{r['agent']}|{r['session']}"
             item = self.row(r) | {"agent": r["agent"], "id": r["session"], "name": self.label(own, names, r["first"]),
                                   "task": self.label(r["task"], names, r["first"]), "key": r["task"], "models": (r["models"] or "").replace(",", ", "),
-                                  "moved": (r["agent"], r["session"]) in self.store.moved, "live": time.time() - r["last"] < 120 and r["tokens"] > 0}
+                                  "moved": (r["agent"], r["session"]) in self.store.moved, "live": time.time() - r["last"] < LIVE and r["tokens"] > 0}
             if text.lower() in f"{item['name']} {item['projects']} {item['agents']} {item['models']} {item['task']}".lower():
                 found.append(item)
         return found

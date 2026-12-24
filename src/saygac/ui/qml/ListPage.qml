@@ -11,8 +11,10 @@ Item {
     property alias list: list
     property alias delegate: list.delegate
     property var rows: []
+    property var shown: []
+    function at(i) { return shown[i] }  // as in Rows: a row stays when only its numbers change
     default property alias tools: tools.data
-    onRowsChanged: { const y = list.contentY; list.model = rows; list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height)) }
+    onRowsChanged: { const y = list.contentY; shown = [...rows, ...shown.slice(rows.length)]; list.model = rows.length; list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height)) }
 
     ColumnLayout {
         x: 32

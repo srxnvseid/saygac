@@ -79,6 +79,8 @@ class Store:
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
         self.prices = prices
+        self.sums: dict[tuple, list[sqlite3.Row]] = {}  # answers of ask(), good until the log changes
+        self._seen = None
         self.load_rules()
 
     # ------------------------------------------------------------ writing
@@ -198,16 +200,32 @@ class Store:
 
     # ------------------------------------------------------------ reading
 
+    def version(self) -> tuple[int, int]:
+        """Differs after every write, by this connection or by another one."""
+        return self.db.total_changes, self.db.execute("PRAGMA data_version").fetchone()[0]
+
+    def ask(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
+        """Adding up a long log takes a while and several screens need the same sums, so an answer is kept until the log changes."""
+        if self._seen != (now := self.version()):
+            self._seen, self.sums = now, {}
+        if (sql, args) not in self.sums:
+            self.sums[sql, args] = self.db.execute(sql, args).fetchall()
+        return self.sums[sql, args]
+
+    def take(self, sums: dict[tuple, list[sqlite3.Row]]) -> None:
+        """Use the answers another connection to the same log has just worked out."""
+        self._seen, self.sums = self.version(), sums
+
     def groups(self, by: str, since: float = 0, where: str = "1", args: tuple = ()) -> list[sqlite3.Row]:
         """Add up responses. `by` and `where` are written in this program, never by a person."""
         part = f"PARTITION BY {by}" if by else ""
-        return self.db.execute(f"""
+        return self.ask(f"""
             WITH r AS (SELECT *, min(coalesce(ts - lag(ts) OVER ({part} ORDER BY ts), 0), {PAUSE}) AS gap FROM responses WHERE ts >= ? AND {where})
             SELECT {by + ',' if by else ''} count(*) AS n, count(DISTINCT agent || session) AS sessions, sum(inp) AS inp, sum(read) AS read, sum(w5 + w1) AS written,
               sum(out) AS out, sum(inp + read + w5 + w1 + out) AS tokens, sum(cost) AS cost, min(ts) AS first, max(ts) AS last, sum(gap) AS active,
               sum(cost IS NULL AND inp + read + w5 + w1 + out > 0) AS unpriced, sum(model = '') AS unrecorded,
               group_concat(DISTINCT agent) AS agents, group_concat(DISTINCT project) AS projects, group_concat(DISTINCT model) AS models
-            FROM r {'GROUP BY ' + by if by else ''} ORDER BY last DESC""", (since, *args)).fetchall()
+            FROM r {'GROUP BY ' + by if by else ''} ORDER BY last DESC""", (since, *args))
 
     def names(self) -> dict[str, str]:
         """The name of every task that was named, and of every session, by task key."""

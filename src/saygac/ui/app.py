@@ -40,6 +40,8 @@ def load(controller: Controller, show: bool = True) -> QQmlApplicationEngine:
     window = engine.rootObjects()[0]
     if show:
         window.show()
+    controller.setShown(show)
+    window.visibleChanged.connect(controller.setShown)
     native.paint_title_bar(window)
     return engine
 

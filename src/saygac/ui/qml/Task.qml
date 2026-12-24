@@ -17,7 +17,7 @@ Page {
         if (found.key) t = found
         else closed()
     }
-    onKeyChanged: { refresh(); if (contentItem) contentItem.contentY = 0 }
+    onKeyChanged: { edit.visible = false; refresh(); if (contentItem) contentItem.contentY = 0 }
     Connections { target: root.app; function onChanged() { root.refresh() } }
 
     RowLayout {
@@ -65,10 +65,12 @@ Page {
                     Caption { text: root.t.tokens ? qsTr("at API prices") : qsTr("This agent keeps no token numbers on this PC"); wrapMode: Text.NoWrap }
                 }
                 Item { Layout.fillWidth: true }
-                Repeater {
-                    model: root.t.tokens ? [{ a: root.t.tokens, b: qsTr("tokens") }, { a: root.t.count, b: qsTr("responses") }, { a: root.t.active, b: qsTr("active, estimated") }] : []
+                Rows {
+                    id: facts
+                    rows: root.t.tokens ? [{ a: root.t.tokens, b: qsTr("tokens") }, { a: root.t.count, b: qsTr("responses") }, { a: root.t.active, b: qsTr("active, estimated") }] : []
                     ColumnLayout {
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: facts.at(index)
                         Layout.fillWidth: false
                         Layout.alignment: Qt.AlignBottom
                         spacing: 0
@@ -86,11 +88,13 @@ Page {
                 visible: !!root.t.tokens
                 spacing: 8
                 Layout.fillWidth: true
-                Repeater {
-                    model: root.t.split ?? []
+                Rows {
+                    id: parts
+                    rows: root.t.split ?? []
                     RowLayout {
                         id: part
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: parts.at(index)
                         spacing: 16
                         Layout.fillWidth: true
                         Caption { text: part.modelData.name; color: Theme.text; wrapMode: Text.NoWrap; Layout.preferredWidth: 120 }
@@ -109,10 +113,12 @@ Page {
     }
 
     Group { visible: (root.t.modelList ?? []).length > 0; text: qsTr("Models") }
-    Repeater {
-        model: root.t.modelList ?? []
+    Rows {
+        id: used
+        rows: root.t.modelList ?? []
         Card {
-            required property var modelData
+            required property int index
+            readonly property var modelData: used.at(index)
             title: modelData.name
             detail: qsTr("%1  ·  %2 responses  ·  %3 tokens").arg(modelData.agents).arg(modelData.count).arg(modelData.tokens)
             Body { text: modelData.cost; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
@@ -120,10 +126,12 @@ Page {
     }
 
     Group { text: qsTr("Sessions") }
-    Repeater {
-        model: root.t.sessionList ?? []
+    Rows {
+        id: inside
+        rows: root.t.sessionList ?? []
         Line {
-            required property var modelData
+            required property int index
+            readonly property var modelData: inside.at(index)
             item: modelData
             live: modelData.live
             detail: [modelData.agents, modelData.models, modelData.active, modelData.when].filter(x => x).join("  ·  ")

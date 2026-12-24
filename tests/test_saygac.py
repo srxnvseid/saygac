@@ -588,3 +588,20 @@ def test_paid_next_to_api_value(store):
     assert (home["paid"], home["worth"], home["times"], home["paidFor"]) == ("$20.00", "$40.00", "2.0 times what you pay", "Claude Code")
     views.plans = {"claude": [["", 80, "2026-12"]]}
     assert views.paid()["times"] == "50% of what you pay"
+
+
+def test_kept_sums_never_outlive_a_change(tmp_path):
+    here, reader = Store(tmp_path / "usage.db", Prices({})), Store(tmp_path / "usage.db", Prices({}))
+    add(here, "a", out=1)
+    here.commit()
+    first = here.groups("")
+    assert first[0]["n"] == 1 and here.groups("") is first
+    add(here, "b", out=1)  # changed here
+    here.commit()
+    assert here.groups("")[0]["n"] == 2
+    add(reader, "c", out=1)  # changed by the reader
+    reader.commit()
+    assert here.groups("")[0]["n"] == 3
+    ready = reader.groups("")
+    here.take(dict(reader.sums))
+    assert here.groups("") is ready
