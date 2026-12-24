@@ -2,13 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
-## Unreleased
+## 0.4.0 (2026-12-25)
 
 - Updates download in the background, so only the restart is left. Settings turns it off
 - Downloads are several times faster on networks where GitHub is slow: the file comes in 8 parts at once. A dropped part goes on where it stopped, and a failed check or download is tried again by itself
 - After an update Saygac says which version is running
 - Home has a shortcut to report a problem on GitHub
 - The privacy policy is shown again, because new versions are now downloaded without asking
+- The installer adds a desktop icon, unless you untick it
 
 ## 0.3.3 (2026-12-24)
 
