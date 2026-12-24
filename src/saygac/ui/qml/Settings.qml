@@ -82,4 +82,10 @@ Page {
         Button { text: qsTr("Terms of use"); onClicked: root.read("terms") }
         Button { text: qsTr("Privacy policy"); onClicked: root.read("privacy") }
     }
+    Card {
+        icon: "person"
+        title: qsTr("Developer")
+        detail: qsTr("Said Sarukhanov, srxnvseid on GitHub")
+        Button { text: qsTr("Open GitHub"); Accessible.name: qsTr("Open the developer's GitHub page"); onClicked: Qt.openUrlExternally("https://github.com/srxnvseid") }
+    }
 }
