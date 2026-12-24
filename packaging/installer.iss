@@ -31,7 +31,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+; ticked by default. It was "desktopicon", unticked, and Windows would remember that for people who already have the app
+Name: "desktop"; Description: "{cm:CreateDesktopIcon}"
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
@@ -41,7 +42,7 @@ Source: "..\dist\Saygac\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversio
 
 [Icons]
 Name: "{autoprograms}\Saygac"; Filename: "{app}\Saygac.exe"; AppUserModelID: "srxnvseid.Saygac"
-Name: "{autodesktop}\Saygac"; Filename: "{app}\Saygac.exe"; Tasks: desktopicon; AppUserModelID: "srxnvseid.Saygac"
+Name: "{autodesktop}\Saygac"; Filename: "{app}\Saygac.exe"; Tasks: desktop; AppUserModelID: "srxnvseid.Saygac"
 
 [Run]
 Filename: "{app}\Saygac.exe"; Description: "{cm:LaunchProgram,Saygac}"; Flags: nowait postinstall skipifsilent
