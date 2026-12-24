@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Installers are under [Releases](https://github.com/srxnvseid/saygac/releases).
 
-## Unreleased
+## 0.3.2 (2026-12-24)
 
 - Clicking quickly from screen to screen no longer freezes the window while an agent works. It shows the last sums until the new ones are ready
 - A screen is only built again when something has changed, and the price forms under Agents when they are opened
