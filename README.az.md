@@ -3,7 +3,7 @@
 <p align="center"><b>Süni intellekt agentlərinizdə hər tapşırığın neçəyə başa gəldiyini görün.</b><br>
 Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
 Kilo Code · Qwen Code · Goose · Pi · Antigravity · Grok Build · DeepSeek Harness · Kimi Code · Cursor<br>
-<a href="README.md">English</a> · Azərbaycanca · <a href="README.ru.md">Русский</a></p>
+<a href="README.md">English</a> · Azərbaycanca</p>
 
 Saygac kiçik Windows proqramıdır. Agentlərinizin onsuz da saxladığı jurnalları oxuyur və token, qiymət və vaxtı təkcə
 ay üzrə yox, **tapşırıq üzrə** göstərir. Hər şey kompüterinizdə qalır. Proqramın dili hələlik ingiliscədir, şərtlər və

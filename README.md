@@ -3,7 +3,7 @@
 <p align="center"><b>See what every task costs, across your AI coding agents.</b><br>
 Claude Code · Codex · GitHub Copilot · OpenCode · Gemini CLI · Cline · Roo Code<br>
 Kilo Code · Qwen Code · Goose · Pi · Antigravity · Grok Build · DeepSeek Harness · Kimi Code · Cursor<br>
-English · <a href="README.az.md">Azərbaycanca</a> · <a href="README.ru.md">Русский</a></p>
+English · <a href="README.az.md">Azərbaycanca</a></p>
 
 Saygac is a small Windows app that reads the logs your coding agents already keep, and shows tokens, cost and time
 **per task**, not only per month. Everything stays on your PC. *Sayğac* is the Azerbaijani word for a meter.
